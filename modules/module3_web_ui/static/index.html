@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MC-FCM Studio — Phân cụm Fuzzy C-Means với Đa hệ số mờ hóa m_i</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand-badge">MC</div>
+      <div>
+        <h1>MC-FCM Studio</h1>
+        <p class="subtitle">Fuzzy C-Means với Đa hệ số mờ hóa m<sub>i</sub> (Khang et al., Algorithms 2020)</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="btn-theory" class="btn btn-ghost" type="button">Công thức bài báo</button>
+      <button id="btn-export-csv" class="btn btn-ghost" type="button" disabled>Xuất CSV kết quả</button>
+      <button id="btn-run-top" class="btn btn-primary" type="button">▶ Chạy phân cụm</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- LEFT SIDEBAR -->
+    <aside class="sidebar">
+      <!-- 1. DATA INPUT CARD -->
+      <section class="card">
+        <div class="card-header">
+          <h2>1. Dữ liệu đầu vào</h2>
+          <span id="dataset-badge" class="pill">Chưa tải</span>
+        </div>
+
+        <div class="tabs" id="data-tabs">
+          <button class="tab active" data-tab="builtin" type="button">Dữ liệu mẫu</button>
+          <button class="tab" data-tab="upload" type="button">Tải file</button>
+          <button class="tab" data-tab="manual" type="button">Nhập tay</button>
+        </div>
+
+        <!-- Tab: Built-in -->
+        <div class="tab-panel active" id="panel-builtin">
+          <label class="field-label" for="select-dataset">Chọn bộ dữ liệu (UCI &amp; 2D Demo)</label>
+          <select id="select-dataset" class="input"></select>
+          <p id="dataset-desc" class="hint-text"></p>
+          <button id="btn-apply-paper-params" class="btn btn-secondary btn-sm btn-full" type="button">
+            Áp dụng tham số khuyến nghị từ bài báo
+          </button>
+        </div>
+
+        <!-- Tab: Upload -->
+        <div class="tab-panel" id="panel-upload">
+          <div id="dropzone" class="dropzone">
+            <input type="file" id="file-input" accept=".csv,.txt,.tsv,.data" hidden />
+            <div class="dropzone-icon">📂</div>
+            <div class="dropzone-text">Kéo thả file CSV / TXT vào đây hoặc <strong>chọn file</strong></div>
+            <div class="dropzone-sub">Hỗ trợ dấu phẩy (,), chấm phẩy (;), Tab hoặc khoảng trắng</div>
+          </div>
+          <div class="form-row-2 mt-sm">
+            <label class="checkbox-label">
+              <input type="checkbox" id="chk-has-header" />
+              Dòng đầu là tiêu đề
+            </label>
+            <div>
+              <label class="field-label-inline" for="select-label-col">Cột nhãn:</label>
+              <select id="select-label-col" class="input input-sm">
+                <option value="auto">Tự động nhận diện</option>
+                <option value="none">Không có nhãn</option>
+              </select>
+            </div>
+          </div>
+          <div id="upload-status" class="hint-text mt-xs"></div>
+        </div>
+
+        <!-- Tab: Manual -->
+        <div class="tab-panel" id="panel-manual">
+          <div class="manual-toolbar">
+            <label class="checkbox-label">
+              <input type="checkbox" id="chk-canvas-draw" checked />
+              Click lên biểu đồ để thêm điểm 2D
+            </label>
+            <div class="btn-group">
+              <button id="btn-manual-add-row" class="btn btn-secondary btn-xs" type="button">+ Thêm dòng</button>
+              <button id="btn-manual-sample" class="btn btn-ghost btn-xs" type="button">Tạo mẫu 2D</button>
+              <button id="btn-manual-clear" class="btn btn-ghost btn-xs" type="button">Xóa hết</button>
+            </div>
+          </div>
+          <div class="manual-table-wrap">
+            <table class="mini-table" id="manual-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>X1</th>
+                  <th>X2</th>
+                  <th>Nhãn</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <button id="btn-apply-manual" class="btn btn-secondary btn-sm btn-full mt-sm" type="button">
+            Áp dụng dữ liệu nhập tay
+          </button>
+        </div>
+      </section>
+
+      <!-- 2. ALGORITHM CONFIG CARD -->
+      <section class="card">
+        <div class="card-header">
+          <h2>2. Cấu hình thuật toán</h2>
+        </div>
+
+        <label class="field-label">Chế độ tham số mũ mờ hóa (m)</label>
+        <div class="segmented" id="mode-segmented">
+          <button type="button" class="seg-btn active" data-mode="compare">So sánh FCM vs MC-FCM</button>
+          <button type="button" class="seg-btn" data-mode="mcfcm">MC-FCM (Đa m<sub>i</sub>)</button>
+          <button type="button" class="seg-btn" data-mode="fcm">FCM (1 m)</button>
+        </div>
+        <p id="mode-hint" class="hint-text mt-xs">
+          Chạy đồng thời FCM chuẩn (1 hệ số m cố định) và MC-FCM (mỗi phần tử có m<sub>i</sub> riêng) trên cùng tâm khởi tạo để thấy rõ sự khác biệt.
+        </p>
+
+        <div class="form-group">
+          <div class="label-row">
+            <label for="input-c">Số cụm (C)</label>
+            <span id="val-c" class="val-badge">3</span>
+          </div>
+          <div class="slider-row">
+            <input type="range" id="range-c" min="2" max="10" step="1" value="3" />
+            <input type="number" id="input-c" class="input input-num" min="2" max="20" step="1" value="3" />
+          </div>
+        </div>
+
+        <!-- FCM Fixed m -->
+        <div class="param-box" id="box-fcm-params">
+          <div class="param-box-title">Tham số FCM chuẩn (Không thay đổi m theo phần tử)</div>
+          <div class="form-group mb-0">
+            <div class="label-row">
+              <label for="input-m">Hệ số mờ hóa cố định m</label>
+              <span id="val-m" class="val-badge">2.0</span>
+            </div>
+            <div class="slider-row">
+              <input type="range" id="range-m" min="1.1" max="10.0" step="0.1" value="2.0" />
+              <input type="number" id="input-m" class="input input-num" min="1.05" max="20" step="0.1" value="2.0" />
+            </div>
+          </div>
+        </div>
+
+        <!-- MC-FCM Multiple m_i -->
+        <div class="param-box param-box-accent" id="box-mcfcm-params">
+          <div class="param-box-title">Tham số MC-FCM (Đa hệ số m<sub>i</sub> ∈ [m<sub>L</sub>, m<sub>U</sub>])</div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="field-label" for="input-ml">m<sub>L</sub> (nhỏ nhất, &gt;1)</label>
+              <input type="number" id="input-ml" class="input" min="1.05" max="15" step="0.1" value="1.2" />
+            </div>
+            <div class="form-group">
+              <label class="field-label" for="input-mu">m<sub>U</sub> (lớn nhất, ≥ m<sub>L</sub>)</label>
+              <input type="number" id="input-mu" class="input" min="1.1" max="20" step="0.1" value="5.0" />
+            </div>
+          </div>
+          <div class="form-group">
+            <div class="label-row">
+              <label for="input-alpha">Tham số độ lệch α (Công thức 4)</label>
+              <span id="val-alpha" class="val-badge">1.0</span>
+            </div>
+            <div class="slider-row">
+              <input type="range" id="range-alpha" min="0.1" max="10.0" step="0.1" value="1.0" />
+              <input type="number" id="input-alpha" class="input input-num" min="0.05" max="20" step="0.1" value="1.0" />
+            </div>
+            <div class="alpha-legend">
+              <span>α &lt; 1: lệch về m<sub>U</sub></span>
+              <span>α = 1: tuyến tính</span>
+              <span>α &gt; 1: lệch về m<sub>L</sub></span>
+            </div>
+          </div>
+          <label class="checkbox-label mt-xs">
+            <input type="checkbox" id="chk-custom-m" />
+            Cho phép tùy chỉnh m<sub>i</sub> từng phần tử trong bảng
+          </label>
+        </div>
+
+        <!-- Advanced Config -->
+        <details class="advanced-box">
+          <summary>Cấu hình nâng cao (ε, số vòng lặp, khởi tạo, chuẩn hóa)</summary>
+          <div class="advanced-content">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label class="field-label" for="input-eps">Ngưỡng hội tụ ε</label>
+                <input type="number" id="input-eps" class="input" value="0.00001" step="0.00001" min="0.0000001" />
+              </div>
+              <div class="form-group">
+                <label class="field-label" for="input-maxiter">Số vòng lặp tối đa</label>
+                <input type="number" id="input-maxiter" class="input" value="500" min="10" max="2000" step="10" />
+              </div>
+            </div>
+            <div class="form-row-2">
+              <div class="form-group">
+                <label class="field-label" for="select-init">Khởi tạo tâm cụm V<sup>(0)</sup></label>
+                <select id="select-init" class="input">
+                  <option value="kmeans++">K-Means++ (ổn định)</option>
+                  <option value="random_samples">Chọn ngẫu nhiên từ dữ liệu</option>
+                  <option value="random_uniform">Ngẫu nhiên đều trong miền</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="field-label" for="input-seed">Random Seed</label>
+                <input type="number" id="input-seed" class="input" value="42" step="1" />
+              </div>
+            </div>
+            <div class="form-group mb-0">
+              <label class="field-label" for="select-norm">Chuẩn hóa thuộc tính</label>
+              <select id="select-norm" class="input">
+                <option value="none">Không chuẩn hóa (nguyên bản)</option>
+                <option value="minmax">Min-Max [0, 1]</option>
+                <option value="zscore">Z-Score (Standardize)</option>
+              </select>
+            </div>
+          </div>
+        </details>
+
+        <button id="btn-run" class="btn btn-primary btn-full mt-md" type="button">
+          ▶ Chạy thuật toán phân cụm
+        </button>
+        <div id="error-banner" class="error-banner hidden"></div>
+      </section>
+    </aside>
+
+    <!-- RIGHT MAIN WORKSPACE -->
+    <section class="workspace">
+      <!-- COMPARISON BANNER -->
+      <div id="compare-banner" class="compare-banner hidden"></div>
+
+      <!-- METRICS CARDS -->
+      <section class="card">
+        <div class="card-header">
+          <h2>Độ đo hiệu năng phân cụm (Theo Mục 4 bài báo)</h2>
+          <span id="run-summary-meta" class="meta-text">Nhấn "Chạy phân cụm" để xem kết quả</span>
+        </div>
+        <div class="metrics-grid" id="metrics-grid">
+          <div class="metric-card">
+            <div class="metric-head"><span>DB (Davies–Bouldin)</span><span class="dir-tag dir-down">↓ nhỏ hơn tốt hơn</span></div>
+            <div class="metric-body" id="metric-DB">—</div>
+            <div class="metric-sub">Độ nén nội cụm / tách biệt liên cụm</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-head"><span>ASWC (Alt. Silhouette)</span><span class="dir-tag dir-up">↑ lớn hơn tốt hơn</span></div>
+            <div class="metric-body" id="metric-ASWC">—</div>
+            <div class="metric-sub">Tỉ lệ khoảng cách liên cụm / nội cụm</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-head"><span>PBM Index</span><span class="dir-tag dir-up">↑ lớn hơn tốt hơn</span></div>
+            <div class="metric-body" id="metric-PBM">—</div>
+            <div class="metric-sub">Chỉ số phân tách dựa trên tổng khoảng cách</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-head"><span>RI (Rand Index)</span><span class="dir-tag dir-up">↑ lớn hơn tốt hơn</span></div>
+            <div class="metric-body" id="metric-RI">—</div>
+            <div class="metric-sub">Độ tương thích cặp phần tử (cần nhãn gốc)</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-head"><span>MA (Mean Accuracy)</span><span class="dir-tag dir-up">↑ lớn hơn tốt hơn</span></div>
+            <div class="metric-body" id="metric-MA">—</div>
+            <div class="metric-sub">Độ chính xác phân cụm tối ưu (cần nhãn gốc)</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VISUALIZATION CARD -->
+      <section class="card">
+        <div class="card-header viz-header">
+          <div class="tabs tabs-inline" id="viz-tabs">
+            <button class="tab active" data-viz="scatter" type="button">Biểu đồ phân cụm</button>
+            <button class="tab" data-viz="m-dist" type="button">Phân bố m<sub>i</sub> &amp; Hình 1</button>
+            <button class="tab" data-viz="convergence" type="button">Hội tụ J(U, V)</button>
+          </div>
+          <div class="viz-options" id="scatter-options">
+            <label class="checkbox-label">
+              <input type="checkbox" id="chk-size-by-m" checked />
+              Kích thước điểm theo m<sub>i</sub>
+            </label>
+            <label class="checkbox-label" id="lbl-highlight-changed">
+              <input type="checkbox" id="chk-highlight-changed" checked />
+              Đánh dấu điểm đổi cụm
+            </label>
+          </div>
+        </div>
+
+        <!-- VIZ 1: SCATTER -->
+        <div class="viz-panel active" id="viz-scatter">
+          <div id="pca-notice" class="pca-notice hidden"></div>
+          <div id="scatter-container" class="scatter-grid">
+            <div class="canvas-card" id="wrap-canvas-fcm">
+              <div class="canvas-title">
+                <span>FCM chuẩn (m cố định)</span>
+                <span id="title-fcm-meta" class="meta-text"></span>
+              </div>
+              <div class="canvas-holder">
+                <canvas id="canvas-fcm" width="560" height="400"></canvas>
+                <div class="tooltip hidden" id="tooltip-fcm"></div>
+              </div>
+            </div>
+            <div class="canvas-card" id="wrap-canvas-mcfcm">
+              <div class="canvas-title">
+                <span>MC-FCM (Đa hệ số m<sub>i</sub>)</span>
+                <span id="title-mcfcm-meta" class="meta-text"></span>
+              </div>
+              <div class="canvas-holder">
+                <canvas id="canvas-mcfcm" width="560" height="400"></canvas>
+                <div class="tooltip hidden" id="tooltip-mcfcm"></div>
+              </div>
+            </div>
+          </div>
+          <div id="cluster-legend" class="cluster-legend"></div>
+        </div>
+
+        <!-- VIZ 2: M DISTRIBUTION & FIG 1 -->
+        <div class="viz-panel" id="viz-m-dist">
+          <div class="scatter-grid">
+            <div class="canvas-card">
+              <div class="canvas-title">
+                <span>Ánh xạ mật độ δ<sub>i</sub>* → hệ số m<sub>i</sub> (Công thức 4)</span>
+                <span id="m-stats-meta" class="meta-text"></span>
+              </div>
+              <div class="canvas-holder">
+                <canvas id="canvas-m-dist" width="560" height="360"></canvas>
+              </div>
+            </div>
+            <div class="canvas-card">
+              <div class="canvas-title">
+                <span>Đường cong độ thuộc U theo m (Minh họa Hình 1 bài báo, C=2)</span>
+              </div>
+              <div class="canvas-holder">
+                <canvas id="canvas-fig1" width="560" height="360"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- VIZ 3: CONVERGENCE -->
+        <div class="viz-panel" id="viz-convergence">
+          <div class="scatter-grid">
+            <div class="canvas-card">
+              <div class="canvas-title"><span>Hàm mục tiêu J(U, V) qua các vòng lặp</span></div>
+              <div class="canvas-holder">
+                <canvas id="canvas-obj" width="560" height="340"></canvas>
+              </div>
+            </div>
+            <div class="canvas-card">
+              <div class="canvas-title"><span>Độ dịch chuyển tâm cụm ||V<sup>(l)</sup> − V<sup>(l+1)</sup>|| (log<sub>10</sub>)</span></div>
+              <div class="canvas-holder">
+                <canvas id="canvas-shift" width="560" height="340"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- DATA & MEMBERSHIP TABLE -->
+      <section class="card">
+        <div class="card-header">
+          <h2>Chi tiết từng phần tử, hệ số m<sub>i</sub> &amp; Ma trận độ thuộc U</h2>
+          <div class="table-controls">
+            <label class="checkbox-label hidden" id="lbl-filter-changed">
+              <input type="checkbox" id="chk-filter-changed" />
+              Chỉ xem điểm đổi cụm
+            </label>
+            <select id="filter-cluster" class="input input-sm">
+              <option value="all">Tất cả cụm</option>
+            </select>
+            <button id="btn-rerun-custom-m" class="btn btn-secondary btn-xs hidden" type="button">
+              Chạy lại với m<sub>i</sub> đã chỉnh
+            </button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="results-table">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div id="table-footer" class="hint-text mt-xs"></div>
+      </section>
+    </section>
+  </main>
+
+  <!-- PAPER FORMULAS MODAL -->
+  <div id="theory-modal" class="modal hidden">
+    <div class="modal-backdrop" id="modal-close-bg"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3>Tóm tắt lý thuyết &amp; Công thức bài báo MC-FCM (2020)</h3>
+        <button id="btn-modal-close" class="btn btn-ghost btn-xs" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <p><strong>Bài báo gốc:</strong> Tran Dinh Khang, Nguyen Duc Vuong, Manh-Kien Tran, Michael Fowler, <em>"Fuzzy C-Means Clustering Algorithm with Multiple Fuzzification Coefficients"</em>, Algorithms 2020, 13, 158.</p>
+        <h4>1. Tính hệ số mờ hóa riêng m<sub>i</sub> (Mục 3.1, Công thức 4)</h4>
+        <ul>
+          <li>Khoảng cách cặp phần tử: <code>δ<sub>ij</sub> = ||X<sub>i</sub> − X<sub>j</sub>||</code></li>
+          <li>Sắp xếp <code>δ<sub>ij</sub></code> tăng dần theo <code>j</code>, tính tổng khoảng cách đến <code>⌊N/C⌋</code> láng giềng gần nhất: <code>δ<sub>i</sub>* = ∑<sub>j ≤ N/C</sub> δ'<sub>ij</sub></code>.</li>
+          <li>Ánh xạ về đoạn <code>[m<sub>L</sub>, m<sub>U</sub>]</code>: <code>m<sub>i</sub> = m<sub>L</sub> + (m<sub>U</sub> − m<sub>L</sub>) · ((δ<sub>i</sub>* − δ<sub>min</sub>) / (δ<sub>max</sub> − δ<sub>min</sub>))<sup>α</sup></code>.</li>
+          <li><strong>Ý nghĩa:</strong> Vùng mật độ cao (lõi cụm, δ<sub>i</sub>* nhỏ) → m<sub>i</sub> nhỏ giúp hội tụ nhanh, phân tách rõ. Vùng mật độ thấp (biên cụm, nhiễu, δ<sub>i</sub>* lớn) → m<sub>i</sub> lớn giúp độ thuộc linh hoạt hơn.</li>
+        </ul>
+        <h4>2. Hàm mục tiêu &amp; Cập nhật MC-FCM (Mục 3.2, Công thức 5, 7, 10)</h4>
+        <ul>
+          <li>Hàm mục tiêu: <code>J(U, V) = ∑<sub>i=1..N</sub> ∑<sub>k=1..C</sub> U(i,k)<sup>m<sub>i</sub></sup> · ||X<sub>i</sub> − V<sub>k</sub>||<sup>2</sup></code></li>
+          <li>Cập nhật ma trận độ thuộc (CT 10): <code>U(i,k) = [ ∑<sub>j=1..C</sub> (D(i,k) / D(i,j))<sup>2/(m<sub>i</sub>−1)</sup> ]<sup>−1</sup></code></li>
+          <li>Cập nhật tâm cụm (CT 7): <code>V<sub>k</sub> = (∑<sub>i</sub> U(i,k)<sup>m<sub>i</sub></sup> X<sub>i</sub>) / (∑<sub>i</sub> U(i,k)<sup>m<sub>i</sub></sup>)</code></li>
+          <li>Dừng khi <code>||V<sup>(l)</sup> − V<sup>(l+1)</sup>|| &lt; ε</code>.</li>
+        </ul>
+        <h4>3. Năm độ đo hiệu năng (Mục 4)</h4>
+        <ul>
+          <li><strong>DB (Davies–Bouldin) ↓:</strong> Tỉ lệ độ phân tán nội cụm trên khoảng cách liên cụm. Nhỏ hơn là tốt hơn.</li>
+          <li><strong>ASWC (Alternative Silhouette Width) ↑:</strong> Trung bình <code>b<sub>k,i</sub> / (a<sub>k,i</sub> + ε)</code>. Lớn hơn là tốt hơn.</li>
+          <li><strong>PBM ↑:</strong> <code>((1/C) · (E<sub>1</sub>/E<sub>C</sub>) · D<sub>C</sub>)<sup>2</sup></code>. Lớn hơn là tốt hơn.</li>
+          <li><strong>RI (Rand Index) ↑:</strong> <code>(f<sub>11</sub> + f<sub>00</sub>) / (N(N−1)/2)</code> (dùng khi có nhãn chuẩn).</li>
+          <li><strong>MA (Mean Accuracy) ↑:</strong> Tỉ lệ phân cụm đúng sau khi khớp nhãn tối ưu (dùng khi có nhãn chuẩn).</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

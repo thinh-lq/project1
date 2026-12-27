@@ -14,8 +14,8 @@ Phần mềm cài đặt và trực quan hóa thuật toán **MC-FCM** (*Fuzzy C
    - Nội tại (không cần nhãn): **DB** (Davies–Bouldin $\downarrow$), **ASWC** (Alternative Silhouette Width Criterion $\uparrow$), **PBM** ($\uparrow$).
    - Ngoại tại (khi dữ liệu có nhãn): **RI** (Rand Index $\uparrow$), **MA** (Mean Accuracy $\uparrow$).
 3. **3 cách nhập dữ liệu đầu vào**:
-   - **Dữ liệu mẫu có sẵn**: 3 bộ UCI chuẩn trong bài báo (*IRIS*, *WINE*, *WDBC*) kèm nút áp dụng tham số khuyến nghị của bài báo, và 2 bộ 2D trực quan hóa mật độ/nhiễu.
-   - **Tải file lên**: Hỗ trợ `.csv`, `.txt`, `.tsv` (kéo thả hoặc chọn file, tự động nhận diện tiêu đề & cột nhãn; có sẵn file mẫu `sample_data.csv`).
+   - **Dữ liệu mẫu có sẵn**: Đầy đủ **5 bộ UCI chuẩn trong Bảng 1 bài báo** (*ECOLI*, *HEART*, *WDBC*, *IRIS*, *WINE*), bộ kinh điển **RUSPINI (1970)**, 2 bộ 2D trực quan hóa đa mật độ/nhiễu và bộ Phân khúc khách hàng thực tế.
+   - **Tải file lên**: Hỗ trợ `.csv`, `.txt`, `.tsv` (tự động nhận diện tiêu đề, lọc cột ID/STT, điền giá trị khuyết `?` và tách cột nhãn; có sẵn 5 bộ file mẫu trong thư mục `sample_datasets/`).
    - **Nhập thủ công**: Nhập trực tiếp trong bảng tọa độ hoặc **click trực tiếp lên biểu đồ 2D** để thêm điểm mới.
 4. **Trực quan hóa rõ ràng & Xuất kết quả**:
    - Biểu đồ phân cụm 2D (tự động chiếu PCA nếu dữ liệu $> 2$ chiều), biểu diễn kích thước điểm theo $m_i$ và đánh dấu điểm đổi cụm.

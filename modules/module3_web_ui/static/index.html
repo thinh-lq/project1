@@ -293,26 +293,41 @@
           <div id="scatter-container" class="scatter-grid">
             <div class="canvas-card" id="wrap-canvas-fcm">
               <div class="canvas-title">
-                <span>FCM chuẩn (m cố định)</span>
-                <span id="title-fcm-meta" class="meta-text"></span>
+                <div class="canvas-title-main">
+                  <span>FCM chuẩn (m cố định)</span>
+                  <span id="title-fcm-meta" class="meta-text"></span>
+                </div>
+                <div class="canvas-actions">
+                  <button class="btn-icon" data-reset-zoom="canvas-fcm" title="Đặt lại thu phóng" type="button">⟲</button>
+                  <button class="btn-icon" data-save-png="canvas-fcm" title="Tải ảnh PNG" type="button">⬇</button>
+                </div>
               </div>
-              <div class="canvas-holder">
-                <canvas id="canvas-fcm" width="560" height="400"></canvas>
+              <div class="canvas-holder canvas-holder-scatter">
+                <canvas id="canvas-fcm"></canvas>
                 <div class="tooltip hidden" id="tooltip-fcm"></div>
               </div>
             </div>
             <div class="canvas-card" id="wrap-canvas-mcfcm">
               <div class="canvas-title">
-                <span>MC-FCM (Đa hệ số m<sub>i</sub>)</span>
-                <span id="title-mcfcm-meta" class="meta-text"></span>
+                <div class="canvas-title-main">
+                  <span>MC-FCM (Đa hệ số m<sub>i</sub>)</span>
+                  <span id="title-mcfcm-meta" class="meta-text"></span>
+                </div>
+                <div class="canvas-actions">
+                  <button class="btn-icon" data-reset-zoom="canvas-mcfcm" title="Đặt lại thu phóng" type="button">⟲</button>
+                  <button class="btn-icon" data-save-png="canvas-mcfcm" title="Tải ảnh PNG" type="button">⬇</button>
+                </div>
               </div>
-              <div class="canvas-holder">
-                <canvas id="canvas-mcfcm" width="560" height="400"></canvas>
+              <div class="canvas-holder canvas-holder-scatter">
+                <canvas id="canvas-mcfcm"></canvas>
                 <div class="tooltip hidden" id="tooltip-mcfcm"></div>
               </div>
             </div>
           </div>
-          <div id="cluster-legend" class="cluster-legend"></div>
+          <div class="legend-bar">
+            <div id="cluster-legend" class="cluster-legend"></div>
+            <span class="chart-tip">Cuộn chuột để zoom • Kéo để di chuyển • Click cụm để làm nổi bật</span>
+          </div>
         </div>
 
         <!-- VIZ 2: M DISTRIBUTION & FIG 1 -->
@@ -320,19 +335,31 @@
           <div class="scatter-grid">
             <div class="canvas-card">
               <div class="canvas-title">
-                <span>Ánh xạ mật độ δ<sub>i</sub>* → hệ số m<sub>i</sub> (Công thức 4)</span>
-                <span id="m-stats-meta" class="meta-text"></span>
+                <div class="canvas-title-main">
+                  <span>Ánh xạ mật độ δ<sub>i</sub>* → hệ số m<sub>i</sub> (Công thức 4)</span>
+                  <span id="m-stats-meta" class="meta-text"></span>
+                </div>
+                <div class="canvas-actions">
+                  <button class="btn-icon" data-save-png="canvas-m-dist" title="Tải ảnh PNG" type="button">⬇</button>
+                </div>
               </div>
-              <div class="canvas-holder">
-                <canvas id="canvas-m-dist" width="560" height="360"></canvas>
+              <div class="canvas-holder canvas-holder-chart">
+                <canvas id="canvas-m-dist"></canvas>
+                <div class="tooltip hidden" id="tooltip-m-dist"></div>
               </div>
             </div>
             <div class="canvas-card">
               <div class="canvas-title">
-                <span>Đường cong độ thuộc U theo m (Minh họa Hình 1 bài báo, C=2)</span>
+                <div class="canvas-title-main">
+                  <span>Đường cong độ thuộc U theo m (Hình 1 bài báo, C=2)</span>
+                </div>
+                <div class="canvas-actions">
+                  <button class="btn-icon" data-save-png="canvas-fig1" title="Tải ảnh PNG" type="button">⬇</button>
+                </div>
               </div>
-              <div class="canvas-holder">
-                <canvas id="canvas-fig1" width="560" height="360"></canvas>
+              <div class="canvas-holder canvas-holder-chart">
+                <canvas id="canvas-fig1"></canvas>
+                <div class="tooltip hidden" id="tooltip-fig1"></div>
               </div>
             </div>
           </div>
@@ -342,15 +369,31 @@
         <div class="viz-panel" id="viz-convergence">
           <div class="scatter-grid">
             <div class="canvas-card">
-              <div class="canvas-title"><span>Hàm mục tiêu J(U, V) qua các vòng lặp</span></div>
-              <div class="canvas-holder">
-                <canvas id="canvas-obj" width="560" height="340"></canvas>
+              <div class="canvas-title">
+                <div class="canvas-title-main">
+                  <span>Hàm mục tiêu J(U, V) qua các vòng lặp</span>
+                </div>
+                <div class="canvas-actions">
+                  <button class="btn-icon" data-save-png="canvas-obj" title="Tải ảnh PNG" type="button">⬇</button>
+                </div>
+              </div>
+              <div class="canvas-holder canvas-holder-chart">
+                <canvas id="canvas-obj"></canvas>
+                <div class="tooltip hidden" id="tooltip-obj"></div>
               </div>
             </div>
             <div class="canvas-card">
-              <div class="canvas-title"><span>Độ dịch chuyển tâm cụm ||V<sup>(l)</sup> − V<sup>(l+1)</sup>|| (log<sub>10</sub>)</span></div>
-              <div class="canvas-holder">
-                <canvas id="canvas-shift" width="560" height="340"></canvas>
+              <div class="canvas-title">
+                <div class="canvas-title-main">
+                  <span>Độ dịch chuyển tâm cụm ||V<sup>(l)</sup> − V<sup>(l+1)</sup>|| (log<sub>10</sub>)</span>
+                </div>
+                <div class="canvas-actions">
+                  <button class="btn-icon" data-save-png="canvas-shift" title="Tải ảnh PNG" type="button">⬇</button>
+                </div>
+              </div>
+              <div class="canvas-holder canvas-holder-chart">
+                <canvas id="canvas-shift"></canvas>
+                <div class="tooltip hidden" id="tooltip-shift"></div>
               </div>
             </div>
           </div>

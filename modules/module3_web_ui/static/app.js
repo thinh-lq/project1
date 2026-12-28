@@ -25,8 +25,104 @@ const state = {
   mode: "compare", // "compare" | "mcfcm" | "fcm"
   customM: null,
   lastResult: null,
-  canvasTransforms: {}
+  canvasTransforms: {},
+  chartMeta: {},
+  hoveredPointIdx: null,
+  selectedCluster: null,
+  scatterView: { zoom: 1, panX: 0, panY: 0 },
+  chartHover: {}
 };
+
+// --- HiDPI & Chart Formatting Helpers ---
+function setupHiDPICanvas(canvas, fallbackW = 560, fallbackH = 380) {
+  const holder = canvas.parentElement;
+  const W = (holder && holder.clientWidth > 20) ? holder.clientWidth : fallbackW;
+  const H = (holder && holder.clientHeight > 20) ? holder.clientHeight : fallbackH;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  const targetW = Math.round(W * dpr);
+  const targetH = Math.round(H * dpr);
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW;
+    canvas.height = targetH;
+  }
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, W, H };
+}
+
+function niceTicks(min, max, count = 5) {
+  if (!isFinite(min) || !isFinite(max)) return [0];
+  if (Math.abs(max - min) < 1e-12) return [min];
+  const rawStep = (max - min) / Math.max(1, count);
+  const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+  const norm = rawStep / mag;
+  let niceStep;
+  if (norm <= 1.2) niceStep = 1 * mag;
+  else if (norm <= 2.5) niceStep = 2 * mag;
+  else if (norm <= 6) niceStep = 5 * mag;
+  else niceStep = 10 * mag;
+
+  const start = Math.ceil(min / niceStep - 1e-9) * niceStep;
+  const ticks = [];
+  for (let v = start; v <= max + niceStep * 1e-6; v += niceStep) {
+    ticks.push(Math.abs(v) < 1e-12 ? 0 : v);
+    if (ticks.length > 20) break;
+  }
+  return ticks.length >= 2 ? ticks : [min, (min + max) / 2, max];
+}
+
+function formatTick(v) {
+  if (!isFinite(v)) return "";
+  if (Math.abs(v) < 1e-12) return "0";
+  const abs = Math.abs(v);
+  if (abs >= 1e5 || (abs > 0 && abs < 1e-3)) return v.toExponential(1);
+  if (abs >= 1000) return `${(v / 1000).toFixed(1).replace(/\.0$/, "")}k`;
+  if (abs >= 100) return v.toFixed(0);
+  if (abs >= 10) return v.toFixed(1).replace(/\.0$/, "");
+  return v.toFixed(2).replace(/\.?0+$/, "");
+}
+
+function positionTooltip(tooltip, rect, clientX, clientY) {
+  tooltip.classList.remove("hidden");
+  const tw = tooltip.offsetWidth || 200;
+  const th = tooltip.offsetHeight || 80;
+  let left = clientX - rect.left + 14;
+  let top = clientY - rect.top - 12;
+  if (left + tw > rect.width - 8) left = clientX - rect.left - tw - 14;
+  if (top + th > rect.height - 8) top = rect.height - th - 8;
+  left = Math.max(8, left);
+  top = Math.max(8, top);
+  tooltip.style.left = `${left}px`;
+  tooltip.style.top = `${top}px`;
+}
+
+function downloadCanvasPNG(canvasId) {
+  const canvas = $(canvasId);
+  if (!canvas) return;
+  const a = document.createElement("a");
+  a.href = canvas.toDataURL("image/png");
+  a.download = `mcfcm_${canvasId}_${state.currentDataset.id || "chart"}.png`;
+  a.click();
+}
+
+function getActiveVizTab() {
+  const active = document.querySelector("#viz-tabs .tab.active");
+  return active ? active.dataset.viz : "scatter";
+}
+
+function redrawActiveViz() {
+  const res = state.lastResult;
+  if (!res) return;
+  const tab = getActiveVizTab();
+  if (tab === "scatter") {
+    renderScatterSection(res);
+  } else if (tab === "m-dist") {
+    renderMDistribution(res);
+    renderFig1Curve();
+  } else if (tab === "convergence") {
+    renderConvergenceCharts(res);
+  }
+}
 
 // --- Helpers ---
 const $ = (id) => document.getElementById(id);
@@ -300,6 +396,9 @@ async function runClustering(useCustomM = false) {
 
     const result = await apiPost("/api/cluster", payload);
     state.lastResult = result;
+    state.selectedCluster = null;
+    state.hoveredPointIdx = null;
+    state.scatterView = { zoom: 1, panX: 0, panY: 0 };
     if (result.mcfcm) {
       state.customM = [...result.mcfcm.m_values];
     }
@@ -395,7 +494,35 @@ function renderMetrics(res) {
   });
 }
 
-// --- Canvas Scatter Plot ---
+// --- Canvas Scatter Plot (HiDPI, Shared Bounds, Zoom/Pan, Linked Hover) ---
+function computeScatterBounds(res) {
+  const allX = res.points_2d.map((p) => p[0]);
+  const allY = res.points_2d.map((p) => p[1]);
+  if (res.fcm && res.fcm.centroids_2d) {
+    res.fcm.centroids_2d.forEach((c) => { allX.push(c[0]); allY.push(c[1]); });
+  }
+  if (res.mcfcm && res.mcfcm.centroids_2d) {
+    res.mcfcm.centroids_2d.forEach((c) => { allX.push(c[0]); allY.push(c[1]); });
+  }
+  let minX = Math.min(...allX), maxX = Math.max(...allX);
+  let minY = Math.min(...allY), maxY = Math.max(...allY);
+  if (maxX === minX) { minX -= 1; maxX += 1; }
+  if (maxY === minY) { minY -= 1; maxY += 1; }
+  const dx = (maxX - minX) * 0.1;
+  const dy = (maxY - minY) * 0.1;
+  return { minX: minX - dx, maxX: maxX + dx, minY: minY - dy, maxY: maxY + dy };
+}
+
+function getScatterAxisLabels(res) {
+  if (res.n_features > 2 && res.pca_explained_variance) {
+    const p1 = (res.pca_explained_variance[0] * 100).toFixed(1);
+    const p2 = (res.pca_explained_variance[1] * 100).toFixed(1);
+    return { xLabel: `PC1 (${p1}%)`, yLabel: `PC2 (${p2}%)` };
+  }
+  const fNames = state.currentDataset.featureNames || ["X1", "X2"];
+  return { xLabel: fNames[0] || "X1", yLabel: fNames[1] || "X2" };
+}
+
 function renderScatterSection(res) {
   const container = $("scatter-container");
   const wrapFcm = $("wrap-canvas-fcm");
@@ -415,6 +542,8 @@ function renderScatterSection(res) {
   const changedSet = new Set(res.comparison ? res.comparison.changed_indices : []);
   const highlightChanged = $("chk-highlight-changed").checked;
   const sizeByM = $("chk-size-by-m").checked;
+  const baseBounds = computeScatterBounds(res);
+  const axisLabels = getScatterAxisLabels(res);
 
   if (res.mode === "compare") {
     container.classList.remove("single-col");
@@ -425,120 +554,216 @@ function renderScatterSection(res) {
     $("title-fcm-meta").textContent = `m = ${res.fcm.m_values[0]} • ${res.fcm.iterations} vòng lặp`;
     $("title-mcfcm-meta").textContent = `m_i ∈ [${Math.min(...res.mcfcm.m_values).toFixed(2)}, ${Math.max(...res.mcfcm.m_values).toFixed(2)}] • ${res.mcfcm.iterations} vòng lặp`;
 
-    drawScatter("canvas-fcm", res.points_2d, res.fcm, null, highlightChanged ? changedSet : null, false);
-    drawScatter("canvas-mcfcm", res.points_2d, res.mcfcm, res.comparison.mcfcm_to_fcm_map, highlightChanged ? changedSet : null, sizeByM);
+    drawScatter("canvas-fcm", res.points_2d, res.fcm, {
+      colorMap: null,
+      changedSet: highlightChanged ? changedSet : null,
+      sizeByM: false,
+      baseBounds,
+      axisLabels,
+      compareOtherRun: res.mcfcm,
+      compareOtherMap: res.comparison.mcfcm_to_fcm_map
+    });
+    drawScatter("canvas-mcfcm", res.points_2d, res.mcfcm, {
+      colorMap: res.comparison.mcfcm_to_fcm_map,
+      changedSet: highlightChanged ? changedSet : null,
+      sizeByM,
+      baseBounds,
+      axisLabels,
+      prevCentroids2d: res.fcm.centroids_2d,
+      compareOtherRun: res.fcm,
+      compareOtherMap: null
+    });
   } else if (res.mode === "fcm") {
     container.classList.add("single-col");
     wrapFcm.classList.remove("hidden");
     wrapMc.classList.add("hidden");
     lblHighlight.classList.add("hidden");
     $("title-fcm-meta").textContent = `m = ${res.fcm.m_values[0]} • ${res.fcm.iterations} vòng lặp`;
-    drawScatter("canvas-fcm", res.points_2d, res.fcm, null, null, false);
+    drawScatter("canvas-fcm", res.points_2d, res.fcm, {
+      colorMap: null,
+      changedSet: null,
+      sizeByM: false,
+      baseBounds,
+      axisLabels
+    });
   } else {
     container.classList.add("single-col");
     wrapFcm.classList.add("hidden");
     wrapMc.classList.remove("hidden");
     lblHighlight.classList.add("hidden");
     $("title-mcfcm-meta").textContent = `m_i ∈ [${Math.min(...res.mcfcm.m_values).toFixed(2)}, ${Math.max(...res.mcfcm.m_values).toFixed(2)}] • ${res.mcfcm.iterations} vòng lặp`;
-    drawScatter("canvas-mcfcm", res.points_2d, res.mcfcm, null, null, sizeByM);
+    drawScatter("canvas-mcfcm", res.points_2d, res.mcfcm, {
+      colorMap: null,
+      changedSet: null,
+      sizeByM,
+      baseBounds,
+      axisLabels
+    });
   }
 
-  // Legend
+  // Interactive Legend
   const legend = $("cluster-legend");
   legend.innerHTML = "";
+  const primaryRun = res.mcfcm || res.fcm;
   for (let k = 0; k < res.n_clusters; k++) {
     const color = CLUSTER_COLORS[k % CLUSTER_COLORS.length];
-    const item = document.createElement("span");
-    item.className = "legend-item";
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = "legend-item legend-item-clickable";
+    if (state.selectedCluster === k) item.classList.add("is-selected");
+    else if (state.selectedCluster !== null) item.classList.add("is-dimmed");
     item.innerHTML = `<span class="legend-dot" style="background:${color}"></span>Cụm ${k + 1}`;
+    item.addEventListener("click", () => {
+      state.selectedCluster = state.selectedCluster === k ? null : k;
+      renderScatterSection(res);
+    });
     legend.appendChild(item);
   }
+
   const starItem = document.createElement("span");
   starItem.className = "legend-item";
   starItem.innerHTML = `<strong>★</strong> Tâm cụm V<sub>k</sub>`;
   legend.appendChild(starItem);
+
   if (res.mode === "compare" && highlightChanged) {
     const chItem = document.createElement("span");
     chItem.className = "legend-item";
     chItem.innerHTML = `<span class="legend-dot" style="border:2px solid #0f172a;background:#fde047"></span>Điểm đổi cụm`;
     legend.appendChild(chItem);
   }
+
+  if (sizeByM && primaryRun && res.mode !== "fcm") {
+    const szItem = document.createElement("span");
+    szItem.className = "legend-item";
+    szItem.innerHTML = `<span class="legend-size-sample"><span class="legend-size-sm"></span>→<span class="legend-size-lg"></span></span> m<sub>i</sub> nhỏ → lớn`;
+    legend.appendChild(szItem);
+  }
 }
 
-function drawScatter(canvasId, points2d, runData, colorMap, changedSet, sizeByM) {
+function drawScatter(canvasId, points2d, runData, opts) {
+  const {
+    colorMap = null,
+    changedSet = null,
+    sizeByM = false,
+    baseBounds,
+    axisLabels = { xLabel: "X1", yLabel: "X2" },
+    prevCentroids2d = null,
+    compareOtherRun = null,
+    compareOtherMap = null
+  } = opts;
+
   const canvas = $(canvasId);
-  const ctx = canvas.getContext("2d");
-  const W = canvas.width;
-  const H = canvas.height;
-  const pad = 42;
+  const { ctx, W, H } = setupHiDPICanvas(canvas, 560, 410);
+  const padL = 56, padR = 20, padT = 18, padB = 46;
+  const plotW = Math.max(40, W - padL - padR);
+  const plotH = Math.max(40, H - padT - padB);
 
   ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, W, H);
 
-  const allX = points2d.map((p) => p[0]).concat(runData.centroids_2d.map((c) => c[0]));
-  const allY = points2d.map((p) => p[1]).concat(runData.centroids_2d.map((c) => c[1]));
-  let minX = Math.min(...allX), maxX = Math.max(...allX);
-  let minY = Math.min(...allY), maxY = Math.max(...allY);
-  if (maxX === minX) { minX -= 1; maxX += 1; }
-  if (maxY === minY) { minY -= 1; maxY += 1; }
-  const dx = (maxX - minX) * 0.1;
-  const dy = (maxY - minY) * 0.1;
-  minX -= dx; maxX += dx; minY -= dy; maxY += dy;
+  // Apply zoom & pan around base bounds center
+  const baseCx = (baseBounds.minX + baseBounds.maxX) / 2;
+  const baseCy = (baseBounds.minY + baseBounds.maxY) / 2;
+  const halfW = ((baseBounds.maxX - baseBounds.minX) / 2) / state.scatterView.zoom;
+  const halfH = ((baseBounds.maxY - baseBounds.minY) / 2) / state.scatterView.zoom;
+  const minX = baseCx - halfW + state.scatterView.panX;
+  const maxX = baseCx + halfW + state.scatterView.panX;
+  const minY = baseCy - halfH + state.scatterView.panY;
+  const maxY = baseCy + halfH + state.scatterView.panY;
 
-  const toPx = (x) => pad + ((x - minX) / (maxX - minX)) * (W - 2 * pad);
-  const toPy = (y) => H - pad - ((y - minY) / (maxY - minY)) * (H - 2 * pad);
-  const fromPx = (px) => minX + ((px - pad) / (W - 2 * pad)) * (maxX - minX);
-  const fromPy = (py) => minY + ((H - pad - py) / (H - 2 * pad)) * (maxY - minY);
+  const toPx = (x) => padL + ((x - minX) / (maxX - minX)) * plotW;
+  const toPy = (y) => padT + plotH - ((y - minY) / (maxY - minY)) * plotH;
+  const fromPx = (px) => minX + ((px - padL) / plotW) * (maxX - minX);
+  const fromPy = (py) => minY + ((padT + plotH - py) / plotH) * (maxY - minY);
 
-  state.canvasTransforms[canvasId] = { toPx, toPy, fromPx, fromPy, points2d, runData, colorMap };
+  state.canvasTransforms[canvasId] = {
+    W, H, padL, padR, padT, padB, plotW, plotH,
+    minX, maxX, minY, maxY, baseBounds,
+    toPx, toPy, fromPx, fromPy,
+    points2d, runData, colorMap, compareOtherRun, compareOtherMap
+  };
 
-  // Grid lines
+  // Nice gridlines & ticks
+  const xTicks = niceTicks(minX, maxX, 5);
+  const yTicks = niceTicks(minY, maxY, 5);
+
   ctx.strokeStyle = "#f1f5f9";
   ctx.lineWidth = 1;
-  for (let i = 0; i <= 5; i++) {
-    const gx = pad + (i / 5) * (W - 2 * pad);
-    const gy = pad + (i / 5) * (H - 2 * pad);
-    ctx.beginPath(); ctx.moveTo(gx, pad); ctx.lineTo(gx, H - pad); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(pad, gy); ctx.lineTo(W - pad, gy); ctx.stroke();
-  }
+  xTicks.forEach((tx) => {
+    const gx = toPx(tx);
+    ctx.beginPath(); ctx.moveTo(gx, padT); ctx.lineTo(gx, padT + plotH); ctx.stroke();
+  });
+  yTicks.forEach((ty) => {
+    const gy = toPy(ty);
+    ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(padL + plotW, gy); ctx.stroke();
+  });
 
-  // Axes
+  // Plot border
   ctx.strokeStyle = "#cbd5e1";
-  ctx.strokeRect(pad, pad, W - 2 * pad, H - 2 * pad);
+  ctx.lineWidth = 1;
+  ctx.strokeRect(padL, padT, plotW, plotH);
+
+  // Tick labels
   ctx.fillStyle = "#64748b";
-  ctx.font = "11px Segoe UI";
+  ctx.font = "11px Segoe UI, system-ui, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText(minX.toFixed(1), pad, H - 14);
-  ctx.fillText(maxX.toFixed(1), W - pad, H - 14);
+  xTicks.forEach((tx) => {
+    const gx = toPx(tx);
+    ctx.beginPath(); ctx.moveTo(gx, padT + plotH); ctx.lineTo(gx, padT + plotH + 4); ctx.strokeStyle = "#94a3b8"; ctx.stroke();
+    ctx.fillText(formatTick(tx), gx, padT + plotH + 16);
+  });
   ctx.textAlign = "right";
-  ctx.fillText(minY.toFixed(1), pad - 6, H - pad + 4);
-  ctx.fillText(maxY.toFixed(1), pad - 6, pad + 4);
+  yTicks.forEach((ty) => {
+    const gy = toPy(ty);
+    ctx.beginPath(); ctx.moveTo(padL - 4, gy); ctx.lineTo(padL, gy); ctx.strokeStyle = "#94a3b8"; ctx.stroke();
+    ctx.fillText(formatTick(ty), padL - 7, gy + 4);
+  });
+
+  // Axis titles
+  ctx.fillStyle = "#475569";
+  ctx.font = "600 11.5px Segoe UI, system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(axisLabels.xLabel, padL + plotW / 2, H - 8);
+  ctx.save();
+  ctx.translate(14, padT + plotH / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText(axisLabels.yLabel, 0, 0);
+  ctx.restore();
+
+  // Clip plot region for points & centroids
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(padL, padT, plotW, plotH);
+  ctx.clip();
 
   const mVals = runData.m_values;
   const minM = Math.min(...mVals);
   const maxM = Math.max(...mVals);
+  const baseRadius = points2d.length > 350 ? 3.5 : (points2d.length > 150 ? 4.2 : 4.8);
 
   // Draw data points
   points2d.forEach((pt, i) => {
     const px = toPx(pt[0]);
     const py = toPy(pt[1]);
+    if (px < padL - 15 || px > padL + plotW + 15 || py < padT - 15 || py > padT + plotH + 15) return;
+
     const rawCluster = runData.labels[i];
     const colorIdx = colorMap ? (colorMap[rawCluster] ?? rawCluster) : rawCluster;
     const color = CLUSTER_COLORS[colorIdx % CLUSTER_COLORS.length];
+    const isDimmed = state.selectedCluster !== null && colorIdx !== state.selectedCluster;
 
-    let r = 4.6;
+    let r = baseRadius;
     if (sizeByM && maxM > minM) {
-      r = 3.5 + ((mVals[i] - minM) / (maxM - minM)) * 6.0;
+      r = (baseRadius - 1.1) + ((mVals[i] - minM) / (maxM - minM)) * 5.6;
     }
 
-    // Highlight changed points
-    if (changedSet && changedSet.has(i)) {
+    if (changedSet && changedSet.has(i) && !isDimmed) {
       ctx.beginPath();
-      ctx.arc(px, py, r + 4.2, 0, Math.PI * 2);
+      ctx.arc(px, py, r + 4.0, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(250, 204, 21, 0.55)";
       ctx.fill();
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.5;
       ctx.strokeStyle = "#0f172a";
       ctx.stroke();
     }
@@ -546,22 +771,89 @@ function drawScatter(canvasId, points2d, runData, colorMap, changedSet, sizeByM)
     ctx.beginPath();
     ctx.arc(px, py, r, 0, Math.PI * 2);
     ctx.fillStyle = color;
-    ctx.globalAlpha = 0.86;
+    ctx.globalAlpha = isDimmed ? 0.14 : 0.88;
     ctx.fill();
-    ctx.globalAlpha = 1.0;
+    ctx.globalAlpha = isDimmed ? 0.18 : 0.95;
     ctx.lineWidth = 1;
     ctx.strokeStyle = "#ffffff";
     ctx.stroke();
+    ctx.globalAlpha = 1.0;
   });
 
-  // Draw centroids as stars
+  // Optional dashed displacement vector from FCM centroids -> MC-FCM centroids
+  if (prevCentroids2d && colorMap) {
+    runData.centroids_2d.forEach((c, k) => {
+      const mappedIdx = colorMap[k] ?? k;
+      const oldC = prevCentroids2d[mappedIdx];
+      if (!oldC) return;
+      const x1 = toPx(oldC[0]), y1 = toPy(oldC[1]);
+      const x2 = toPx(c[0]), y2 = toPy(c[1]);
+      if (Math.hypot(x2 - x1, y2 - y1) < 3) return;
+      ctx.save();
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.45)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x1, y1, 3, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(15, 23, 42, 0.45)";
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+
+  // Linked hover highlight ring
+  if (state.hoveredPointIdx !== null && points2d[state.hoveredPointIdx]) {
+    const hi = state.hoveredPointIdx;
+    const hx = toPx(points2d[hi][0]);
+    const hy = toPy(points2d[hi][1]);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(hx, hy, 10, 0, Math.PI * 2);
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(hx, hy, 13, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(37, 99, 235, 0.45)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Draw centroids as stars + crisp V_k badge
   runData.centroids_2d.forEach((c, k) => {
     const px = toPx(c[0]);
     const py = toPy(c[1]);
     const colorIdx = colorMap ? (colorMap[k] ?? k) : k;
     const color = CLUSTER_COLORS[colorIdx % CLUSTER_COLORS.length];
-    drawStar(ctx, px, py, 5, 11, 5, color, "#0f172a");
+    const isDimmed = state.selectedCluster !== null && colorIdx !== state.selectedCluster;
+    ctx.save();
+    ctx.globalAlpha = isDimmed ? 0.25 : 1.0;
+    drawStar(ctx, px, py, 5, 10.5, 4.8, color, "#0f172a");
+
+    const label = `V${colorIdx + 1}`;
+    ctx.font = "700 10.5px Segoe UI, system-ui, sans-serif";
+    const tw = ctx.measureText(label).width;
+    const bx = Math.min(padL + plotW - tw - 12, px + 9);
+    const by = Math.max(padT + 4, py - 15);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, tw + 8, 15, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#0f172a";
+    ctx.textAlign = "left";
+    ctx.fillText(label, bx + 4, by + 11);
+    ctx.restore();
   });
+
+  ctx.restore();
 }
 
 function drawStar(ctx, cx, cy, spikes, outerR, innerR, fill, stroke) {
@@ -578,16 +870,19 @@ function drawStar(ctx, cx, cy, spikes, outerR, innerR, fill, stroke) {
   ctx.closePath();
   ctx.fillStyle = fill;
   ctx.fill();
-  ctx.lineWidth = 1.8;
+  ctx.lineWidth = 1.6;
   ctx.strokeStyle = stroke;
   ctx.stroke();
 }
 
-// --- Chart: m_i Distribution (Eq. 4) ---
+// --- Chart: m_i Distribution (Eq. 4) with Theoretical Curve & Tooltip ---
 function renderMDistribution(res) {
   const canvas = $("canvas-m-dist");
-  const ctx = canvas.getContext("2d");
-  const W = canvas.width, H = canvas.height, pad = 48;
+  const { ctx, W, H } = setupHiDPICanvas(canvas, 560, 360);
+  const padL = 56, padR = 20, padT = 22, padB = 46;
+  const plotW = Math.max(40, W - padL - padR);
+  const plotH = Math.max(40, H - padT - padB);
+
   ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, W, H);
@@ -595,190 +890,412 @@ function renderMDistribution(res) {
   const mc = res.mcfcm;
   if (!mc || !mc.delta_star) {
     ctx.fillStyle = "#64748b";
-    ctx.font = "13px Segoe UI";
+    ctx.font = "13px Segoe UI, system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText("Chọn chế độ MC-FCM hoặc So sánh để xem phân bố m_i.", W / 2, H / 2);
     $("m-stats-meta").textContent = "";
+    state.chartMeta["canvas-m-dist"] = null;
     return;
   }
 
   const deltas = mc.delta_star;
   const ms = mc.m_values;
+  const colorMap = res.comparison ? res.comparison.mcfcm_to_fcm_map : null;
   const minD = Math.min(...deltas), maxD = Math.max(...deltas);
   const minM = Math.min(...ms), maxM = Math.max(...ms);
   const meanM = ms.reduce((a, b) => a + b, 0) / ms.length;
   $("m-stats-meta").textContent = `min=${minM.toFixed(2)}, mean=${meanM.toFixed(2)}, max=${maxM.toFixed(2)}`;
 
   const padD = (maxD - minD) * 0.08 || 1;
-  const padM = (maxM - minM) * 0.1 || 0.5;
-  const x0 = minD - padD, x1 = maxD + padD;
+  const padM = (maxM - minM) * 0.12 || 0.5;
+  const x0 = Math.max(0, minD - padD), x1 = maxD + padD;
   const y0 = Math.max(1.0, minM - padM), y1 = maxM + padM;
 
-  const toX = (v) => pad + ((v - x0) / (x1 - x0)) * (W - 2 * pad);
-  const toY = (v) => H - pad - ((v - y0) / (y1 - y0)) * (H - 2 * pad);
+  const toX = (v) => padL + ((v - x0) / (x1 - x0)) * plotW;
+  const toY = (v) => padT + plotH - ((v - y0) / (y1 - y0)) * plotH;
 
-  // Axes
+  const xTicks = niceTicks(x0, x1, 5);
+  const yTicks = niceTicks(y0, y1, 5);
+
+  ctx.strokeStyle = "#f1f5f9";
+  ctx.lineWidth = 1;
+  xTicks.forEach((tx) => { const gx = toX(tx); ctx.beginPath(); ctx.moveTo(gx, padT); ctx.lineTo(gx, padT + plotH); ctx.stroke(); });
+  yTicks.forEach((ty) => { const gy = toY(ty); ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(padL + plotW, gy); ctx.stroke(); });
+
   ctx.strokeStyle = "#cbd5e1";
-  ctx.strokeRect(pad, pad, W - 2 * pad, H - 2 * pad);
-  ctx.fillStyle = "#475569";
-  ctx.font = "11px Segoe UI";
+  ctx.strokeRect(padL, padT, plotW, plotH);
+
+  // Tick labels
+  ctx.fillStyle = "#64748b";
+  ctx.font = "11px Segoe UI, system-ui, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText("Tổng khoảng cách lân cận δ_i* (Mật độ cao → thấp)", W / 2, H - 10);
+  xTicks.forEach((tx) => ctx.fillText(formatTick(tx), toX(tx), padT + plotH + 16));
+  ctx.textAlign = "right";
+  yTicks.forEach((ty) => ctx.fillText(formatTick(ty), padL - 7, toY(ty) + 4));
+
+  // Axis titles
+  ctx.fillStyle = "#475569";
+  ctx.font = "600 11.5px Segoe UI, system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("Tổng khoảng cách lân cận δ_i* (Mật độ cao → thấp)", padL + plotW / 2, H - 8);
   ctx.save();
-  ctx.translate(14, H / 2);
+  ctx.translate(14, padT + plotH / 2);
   ctx.rotate(-Math.PI / 2);
   ctx.fillText("Hệ số mờ hóa m_i", 0, 0);
   ctx.restore();
 
-  // Points
-  deltas.forEach((d, i) => {
-    const color = CLUSTER_COLORS[mc.labels[i] % CLUSTER_COLORS.length];
+  // Mean m_i dashed reference line
+  const meanY = toY(meanM);
+  ctx.save();
+  ctx.setLineDash([5, 4]);
+  ctx.strokeStyle = "rgba(124, 58, 237, 0.5)";
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(padL, meanY);
+  ctx.lineTo(padL + plotW, meanY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = "#7c3aed";
+  ctx.font = "600 10.5px Segoe UI, system-ui, sans-serif";
+  ctx.textAlign = "right";
+  ctx.fillText(`mean = ${meanM.toFixed(2)}`, padL + plotW - 6, meanY - 5);
+  ctx.restore();
+
+  // Theoretical Formula 4 curve
+  const mL = parseFloat($("input-ml").value) || minM;
+  const mU = parseFloat($("input-mu").value) || maxM;
+  const alpha = parseFloat($("input-alpha").value) || 1.0;
+  if (maxD > minD) {
+    ctx.save();
     ctx.beginPath();
-    ctx.arc(toX(d), toY(ms[i]), 3.8, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(37, 99, 235, 0.35)";
+    ctx.lineWidth = 2.4;
+    for (let s = 0; s <= 120; s++) {
+      const t = s / 120;
+      const d = minD + t * (maxD - minD);
+      const mTheory = mL + (mU - mL) * Math.pow(t, alpha);
+      const px = toX(d), py = toY(mTheory);
+      if (s === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Scatter points
+  const hoverIdx = state.chartHover["canvas-m-dist"];
+  deltas.forEach((d, i) => {
+    const rawC = mc.labels[i];
+    const cIdx = colorMap ? (colorMap[rawC] ?? rawC) : rawC;
+    const color = CLUSTER_COLORS[cIdx % CLUSTER_COLORS.length];
+    const px = toX(d), py = toY(ms[i]);
+    ctx.beginPath();
+    ctx.arc(px, py, hoverIdx === i ? 6.2 : 4.0, 0, Math.PI * 2);
     ctx.fillStyle = color;
-    ctx.globalAlpha = 0.8;
+    ctx.globalAlpha = hoverIdx === i ? 1.0 : 0.82;
     ctx.fill();
+    ctx.lineWidth = hoverIdx === i ? 2 : 0.8;
+    ctx.strokeStyle = hoverIdx === i ? "#0f172a" : "#ffffff";
+    ctx.stroke();
     ctx.globalAlpha = 1.0;
   });
 
-  // Labels min/max
-  ctx.fillStyle = "#64748b";
-  ctx.textAlign = "right";
-  ctx.fillText(y0.toFixed(2), pad - 6, H - pad + 4);
-  ctx.fillText(y1.toFixed(2), pad - 6, pad + 4);
+  state.chartMeta["canvas-m-dist"] = { deltas, ms, labels: mc.labels, colorMap, toX, toY };
 }
 
 // --- Chart: Paper Figure 1 (Membership U vs Relative Distance for different m) ---
 function renderFig1Curve() {
   const canvas = $("canvas-fig1");
-  const ctx = canvas.getContext("2d");
-  const W = canvas.width, H = canvas.height, pad = 48;
+  const { ctx, W, H } = setupHiDPICanvas(canvas, 560, 360);
+  const padL = 56, padR = 20, padT = 22, padB = 46;
+  const plotW = Math.max(40, W - padL - padR);
+  const plotH = Math.max(40, H - padT - padB);
+
   ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, W, H);
 
-  const toX = (r) => pad + r * (W - 2 * pad);
-  const toY = (u) => H - pad - u * (H - 2 * pad);
+  const toX = (r) => padL + r * plotW;
+  const toY = (u) => padT + plotH - u * plotH;
 
+  // Grid & ticks
+  const ticks = [0, 0.25, 0.5, 0.75, 1.0];
   ctx.strokeStyle = "#f1f5f9";
-  for (let i = 1; i < 5; i++) {
-    const gx = toX(i / 5);
-    const gy = toY(i / 5);
-    ctx.beginPath(); ctx.moveTo(gx, pad); ctx.lineTo(gx, H - pad); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(pad, gy); ctx.lineTo(W - pad, gy); ctx.stroke();
-  }
-  ctx.strokeStyle = "#cbd5e1";
-  ctx.strokeRect(pad, pad, W - 2 * pad, H - 2 * pad);
+  ctx.lineWidth = 1;
+  ticks.forEach((t) => {
+    const gx = toX(t), gy = toY(t);
+    ctx.beginPath(); ctx.moveTo(gx, padT); ctx.lineTo(gx, padT + plotH); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(padL + plotW, gy); ctx.stroke();
+  });
 
-  const mL = parseFloat($("input-ml").value) || 1.2;
-  const mFixed = parseFloat($("input-m").value) || 2.0;
-  const mU = parseFloat($("input-mu").value) || 5.0;
+  // Reference dashed crosshair at (0.5, 0.5)
+  ctx.save();
+  ctx.setLineDash([4, 4]);
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.beginPath(); ctx.moveTo(toX(0.5), padT); ctx.lineTo(toX(0.5), padT + plotH); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(padL, toY(0.5)); ctx.lineTo(padL + plotW, toY(0.5)); ctx.stroke();
+  ctx.restore();
+
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.strokeRect(padL, padT, plotW, plotH);
+
+  ctx.fillStyle = "#64748b";
+  ctx.font = "11px Segoe UI, system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ticks.forEach((t) => ctx.fillText(t.toFixed(2).replace(/\.00$/, ""), toX(t), padT + plotH + 16));
+  ctx.textAlign = "right";
+  ticks.forEach((t) => ctx.fillText(t.toFixed(2).replace(/\.00$/, ""), padL - 7, toY(t) + 4));
+
+  const mL = Math.max(1.02, parseFloat($("input-ml").value) || 1.2);
+  const mFixed = Math.max(1.02, parseFloat($("input-m").value) || 2.0);
+  const mU = Math.max(1.02, parseFloat($("input-mu").value) || 5.0);
   const curves = [
     { m: mL, label: `m_L = ${mL}`, color: "#059669" },
     { m: mFixed, label: `m = ${mFixed}`, color: "#2563eb" },
     { m: mU, label: `m_U = ${mU}`, color: "#e11d48" }
   ];
 
-  curves.forEach(({ m, label, color }, idx) => {
+  const evalU = (r, m) => {
+    if (r <= 1e-6) return 1.0;
+    if (r >= 1 - 1e-6) return 0.0;
+    return 1.0 / (1.0 + Math.pow(r / (1.0 - r), 2.0 / (m - 1.0)));
+  };
+
+  curves.forEach(({ m, color }) => {
     ctx.beginPath();
     ctx.strokeStyle = color;
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = 2.4;
     for (let s = 0; s <= 200; s++) {
-      const r = s / 200; // relative distance d1 / (d1 + d2)
-      let u = 0.5;
-      if (r <= 1e-6) u = 1.0;
-      else if (r >= 1 - 1e-6) u = 0.0;
-      else u = 1.0 / (1.0 + Math.pow(r / (1.0 - r), 2.0 / (m - 1.0)));
-      const px = toX(r);
-      const py = toY(u);
+      const r = s / 200;
+      const px = toX(r), py = toY(evalU(r, m));
       if (s === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
     ctx.stroke();
-
-    // Legend
-    ctx.fillStyle = color;
-    ctx.fillRect(W - pad - 110, pad + 10 + idx * 18, 12, 3);
-    ctx.fillStyle = "#0f172a";
-    ctx.font = "11.5px Segoe UI";
-    ctx.textAlign = "left";
-    ctx.fillText(label, W - pad - 92, pad + 15 + idx * 18);
   });
 
+  // Legend box
+  const legW = 114, legH = curves.length * 19 + 10;
+  const legX = padL + plotW - legW - 10, legY = padT + 10;
+  ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+  ctx.strokeStyle = "#e2e8f0";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(legX, legY, legW, legH, 6);
+  ctx.fill();
+  ctx.stroke();
+  curves.forEach(({ label, color }, idx) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(legX + 10, legY + 12 + idx * 19, 14, 3);
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "600 11px Segoe UI, system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(label, legX + 30, legY + 17 + idx * 19);
+  });
+
+  // Hover vertical crosshair
+  const hoverR = state.chartHover["canvas-fig1"];
+  if (typeof hoverR === "number" && hoverR >= 0 && hoverR <= 1) {
+    const hx = toX(hoverR);
+    ctx.save();
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = "#64748b";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(hx, padT); ctx.lineTo(hx, padT + plotH); ctx.stroke();
+    ctx.setLineDash([]);
+    curves.forEach(({ m, color }) => {
+      const hy = toY(evalU(hoverR, m));
+      ctx.beginPath();
+      ctx.arc(hx, hy, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "#ffffff";
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  // Axis titles
   ctx.fillStyle = "#475569";
-  ctx.font = "11px Segoe UI";
+  ctx.font = "600 11.5px Segoe UI, system-ui, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText("Khoảng cách tương đối d1 / (d1 + d2)", W / 2, H - 10);
-  ctx.fillText("0", pad, H - pad + 15);
-  ctx.fillText("0.5", toX(0.5), H - pad + 15);
-  ctx.fillText("1", W - pad, H - pad + 15);
+  ctx.fillText("Khoảng cách tương đối d₁ / (d₁ + d₂)", padL + plotW / 2, H - 8);
+  ctx.save();
+  ctx.translate(14, padT + plotH / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText("Độ thuộc U(i, 1)", 0, 0);
+  ctx.restore();
+
+  state.chartMeta["canvas-fig1"] = { padL, plotW, curves, evalU };
 }
 
-// --- Charts: Convergence ---
+// --- Charts: Convergence with Gridlines, Epsilon Line & Hover Crosshair ---
 function renderConvergenceCharts(res) {
   const seriesObj = [];
   const seriesShift = [];
   if (res.fcm) {
     seriesObj.push({ label: "FCM", color: "#2563eb", data: res.fcm.objective_history });
-    seriesShift.push({ label: "FCM", color: "#2563eb", data: res.fcm.shift_history.map((v) => Math.log10(Math.max(v, 1e-12))) });
+    seriesShift.push({ label: "FCM", color: "#2563eb", data: res.fcm.shift_history.map((v) => Math.log10(Math.max(v, 1e-12))), raw: res.fcm.shift_history });
   }
   if (res.mcfcm) {
     seriesObj.push({ label: "MC-FCM", color: "#7c3aed", data: res.mcfcm.objective_history });
-    seriesShift.push({ label: "MC-FCM", color: "#7c3aed", data: res.mcfcm.shift_history.map((v) => Math.log10(Math.max(v, 1e-12))) });
+    seriesShift.push({ label: "MC-FCM", color: "#7c3aed", data: res.mcfcm.shift_history.map((v) => Math.log10(Math.max(v, 1e-12))), raw: res.mcfcm.shift_history });
   }
-  drawLineChart("canvas-obj", seriesObj, "Vòng lặp", "J(U, V)");
-  drawLineChart("canvas-shift", seriesShift, "Vòng lặp", "log10 ||ΔV||");
+  const eps = Math.max(1e-12, parseFloat($("input-eps").value) || 1e-5);
+  drawLineChart("canvas-obj", seriesObj, "Vòng lặp", "J(U, V)", null);
+  drawLineChart("canvas-shift", seriesShift, "Vòng lặp", "log₁₀ ||ΔV||", {
+    value: Math.log10(eps),
+    label: `ε = ${eps.toExponential(0)}`
+  });
 }
 
-function drawLineChart(canvasId, seriesList, xLabel, yLabel) {
+function drawLineChart(canvasId, seriesList, xLabel, yLabel, refLine) {
   const canvas = $(canvasId);
-  const ctx = canvas.getContext("2d");
-  const W = canvas.width, H = canvas.height, pad = 48;
+  const { ctx, W, H } = setupHiDPICanvas(canvas, 560, 360);
+  const padL = 62, padR = 20, padT = 22, padB = 46;
+  const plotW = Math.max(40, W - padL - padR);
+  const plotH = Math.max(40, H - padT - padB);
+
   ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, W, H);
 
-  if (!seriesList.length) return;
+  if (!seriesList.length) {
+    state.chartMeta[canvasId] = null;
+    return;
+  }
+
   const maxLen = Math.max(...seriesList.map((s) => s.data.length), 2);
   const allVals = seriesList.flatMap((s) => s.data);
+  if (refLine && isFinite(refLine.value)) allVals.push(refLine.value);
   let minY = Math.min(...allVals), maxY = Math.max(...allVals);
   if (minY === maxY) { minY -= 1; maxY += 1; }
-  const dy = (maxY - minY) * 0.08;
+  const dy = (maxY - minY) * 0.1;
   minY -= dy; maxY += dy;
 
-  const toX = (i) => pad + (i / Math.max(1, maxLen - 1)) * (W - 2 * pad);
-  const toY = (v) => H - pad - ((v - minY) / (maxY - minY)) * (H - 2 * pad);
+  const toX = (i) => padL + (i / Math.max(1, maxLen - 1)) * plotW;
+  const toY = (v) => padT + plotH - ((v - minY) / (maxY - minY)) * plotH;
+
+  // Nice integer X ticks & Y ticks
+  const rawXTicks = niceTicks(1, maxLen, 5);
+  const xTicks = [...new Set(rawXTicks.map((v) => Math.max(1, Math.min(maxLen, Math.round(v)))))];
+  const yTicks = niceTicks(minY, maxY, 5);
+
+  ctx.strokeStyle = "#f1f5f9";
+  ctx.lineWidth = 1;
+  xTicks.forEach((tx) => { const gx = toX(tx - 1); ctx.beginPath(); ctx.moveTo(gx, padT); ctx.lineTo(gx, padT + plotH); ctx.stroke(); });
+  yTicks.forEach((ty) => { const gy = toY(ty); ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(padL + plotW, gy); ctx.stroke(); });
 
   ctx.strokeStyle = "#cbd5e1";
-  ctx.strokeRect(pad, pad, W - 2 * pad, H - 2 * pad);
+  ctx.strokeRect(padL, padT, plotW, plotH);
 
-  seriesList.forEach((s, idx) => {
+  // Reference threshold line (epsilon)
+  if (refLine && isFinite(refLine.value)) {
+    const ry = toY(refLine.value);
+    if (ry >= padT && ry <= padT + plotH) {
+      ctx.save();
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = "rgba(220, 38, 38, 0.65)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(padL, ry); ctx.lineTo(padL + plotW, ry); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#dc2626";
+      ctx.font = "600 10.5px Segoe UI, system-ui, sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText(`Ngưỡng ${refLine.label}`, padL + plotW - 6, ry - 5);
+      ctx.restore();
+    }
+  }
+
+  // Lines & end markers
+  seriesList.forEach((s) => {
     ctx.beginPath();
     ctx.strokeStyle = s.color;
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = 2.4;
     s.data.forEach((v, i) => {
-      const px = toX(i);
-      const py = toY(v);
+      const px = toX(i), py = toY(v);
       if (i === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     });
     ctx.stroke();
 
-    ctx.fillStyle = s.color;
-    ctx.fillRect(W - pad - 95, pad + 10 + idx * 18, 12, 3);
-    ctx.fillStyle = "#0f172a";
-    ctx.font = "11.5px Segoe UI";
-    ctx.textAlign = "left";
-    ctx.fillText(`${s.label} (${s.data.length})`, W - pad - 78, pad + 15 + idx * 18);
+    // End dot
+    const lastIdx = s.data.length - 1;
+    if (lastIdx >= 0) {
+      ctx.beginPath();
+      ctx.arc(toX(lastIdx), toY(s.data[lastIdx]), 4, 0, Math.PI * 2);
+      ctx.fillStyle = s.color;
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "#ffffff";
+      ctx.stroke();
+    }
   });
 
+  // Legend box
+  const legW = 128, legH = seriesList.length * 19 + 10;
+  const legX = padL + plotW - legW - 10, legY = padT + 10;
+  ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+  ctx.strokeStyle = "#e2e8f0";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(legX, legY, legW, legH, 6);
+  ctx.fill();
+  ctx.stroke();
+  seriesList.forEach((s, idx) => {
+    ctx.fillStyle = s.color;
+    ctx.fillRect(legX + 10, legY + 12 + idx * 19, 14, 3);
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "600 11px Segoe UI, system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(`${s.label} (${s.data.length} vòng)`, legX + 30, legY + 17 + idx * 19);
+  });
+
+  // Hover crosshair
+  const hoverIter = state.chartHover[canvasId];
+  if (typeof hoverIter === "number" && hoverIter >= 0 && hoverIter < maxLen) {
+    const hx = toX(hoverIter);
+    ctx.save();
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = "#64748b";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(hx, padT); ctx.lineTo(hx, padT + plotH); ctx.stroke();
+    ctx.setLineDash([]);
+    seriesList.forEach((s) => {
+      if (hoverIter < s.data.length) {
+        const hy = toY(s.data[hoverIter]);
+        ctx.beginPath();
+        ctx.arc(hx, hy, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = s.color;
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "#ffffff";
+        ctx.stroke();
+      }
+    });
+    ctx.restore();
+  }
+
+  // Tick labels & axis titles
   ctx.fillStyle = "#64748b";
-  ctx.font = "11px Segoe UI";
+  ctx.font = "11px Segoe UI, system-ui, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText(xLabel, W / 2, H - 10);
+  xTicks.forEach((tx) => ctx.fillText(String(tx), toX(tx - 1), padT + plotH + 16));
   ctx.textAlign = "right";
-  ctx.fillText(minY.toFixed(2), pad - 6, H - pad + 4);
-  ctx.fillText(maxY.toFixed(2), pad - 6, pad + 4);
+  yTicks.forEach((ty) => ctx.fillText(formatTick(ty), padL - 7, toY(ty) + 4));
+
+  ctx.fillStyle = "#475569";
+  ctx.font = "600 11.5px Segoe UI, system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(xLabel, padL + plotW / 2, H - 8);
+  ctx.save();
+  ctx.translate(14, padT + plotH / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText(yLabel, 0, 0);
+  ctx.restore();
+
+  state.chartMeta[canvasId] = { padL, plotW, maxLen, seriesList, yLabel };
 }
 
 // --- Detailed Results Table ---
@@ -922,19 +1439,79 @@ function exportResultsCSV() {
   a.click();
 }
 
-// --- Hover Tooltip & Click-to-Add on Scatter Canvas ---
+// --- Hover Tooltip, Zoom/Pan, Linked Hover & Click-to-Add on Scatter Canvas ---
 function attachCanvasInteractions(canvasId, tooltipId) {
   const canvas = $(canvasId);
   const tooltip = $(tooltipId);
 
-  canvas.addEventListener("mousemove", (e) => {
+  let isDragging = false;
+  let movedEnough = false;
+  let dragStartX = 0, dragStartY = 0;
+  let panStartX = 0, panStartY = 0;
+
+  canvas.addEventListener("mousedown", (e) => {
+    if (e.button !== 0) return;
     const tf = state.canvasTransforms[canvasId];
     if (!tf) return;
+    isDragging = true;
+    movedEnough = false;
+    dragStartX = e.clientX;
+    dragStartY = e.clientY;
+    panStartX = state.scatterView.panX;
+    panStartY = state.scatterView.panY;
+  });
+
+  window.addEventListener("mouseup", () => {
+    if (isDragging) {
+      isDragging = false;
+      canvas.classList.remove("is-panning");
+    }
+  });
+
+  canvas.addEventListener("wheel", (e) => {
+    const tf = state.canvasTransforms[canvasId];
+    if (!tf || !state.lastResult) return;
+    e.preventDefault();
     const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-    const mx = (e.clientX - rect.left) * scaleX;
-    const my = (e.clientY - rect.top) * scaleY;
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const dataX = tf.fromPx(mx);
+    const dataY = tf.fromPy(my);
+
+    const factor = e.deltaY < 0 ? 1.18 : 1 / 1.18;
+    const nextZoom = Math.max(0.8, Math.min(20, state.scatterView.zoom * factor));
+    const ratio = state.scatterView.zoom / nextZoom;
+    const baseCx = (tf.baseBounds.minX + tf.baseBounds.maxX) / 2;
+    const baseCy = (tf.baseBounds.minY + tf.baseBounds.maxY) / 2;
+
+    state.scatterView.zoom = nextZoom;
+    state.scatterView.panX = (dataX - baseCx) * (1 - ratio) + state.scatterView.panX * ratio;
+    state.scatterView.panY = (dataY - baseCy) * (1 - ratio) + state.scatterView.panY * ratio;
+    renderScatterSection(state.lastResult);
+  }, { passive: false });
+
+  canvas.addEventListener("mousemove", (e) => {
+    const tf = state.canvasTransforms[canvasId];
+    if (!tf || !state.lastResult) return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+
+    if (isDragging) {
+      const dxPx = e.clientX - dragStartX;
+      const dyPx = e.clientY - dragStartY;
+      if (Math.hypot(dxPx, dyPx) > 4) {
+        movedEnough = true;
+        canvas.classList.add("is-panning");
+        const dataPerPxX = (tf.maxX - tf.minX) / tf.plotW;
+        const dataPerPxY = (tf.maxY - tf.minY) / tf.plotH;
+        state.scatterView.panX = panStartX - dxPx * dataPerPxX;
+        state.scatterView.panY = panStartY + dyPx * dataPerPxY;
+        tooltip.classList.add("hidden");
+        renderScatterSection(state.lastResult);
+      }
+      return;
+    }
 
     let bestIdx = -1;
     let bestDist = 14;
@@ -946,41 +1523,178 @@ function attachCanvasInteractions(canvasId, tooltipId) {
       }
     });
 
+    const prevHover = state.hoveredPointIdx;
+    state.hoveredPointIdx = bestIdx === -1 ? null : bestIdx;
+    if (prevHover !== state.hoveredPointIdx) {
+      renderScatterSection(state.lastResult);
+    }
+
     if (bestIdx === -1) {
       tooltip.classList.add("hidden");
       return;
     }
 
-    const uRow = tf.runData.membership[bestIdx].map((v, k) => `C${k + 1}: ${(v * 100).toFixed(1)}%`).join(" | ");
+    const rawCluster = tf.runData.labels[bestIdx];
+    const mappedCluster = tf.colorMap ? (tf.colorMap[rawCluster] ?? rawCluster) : rawCluster;
+    const uRow = tf.runData.membership[bestIdx]
+      .map((v, k) => {
+        const mk = tf.colorMap ? (tf.colorMap[k] ?? k) : k;
+        return { mk, v };
+      })
+      .sort((a, b) => a.mk - b.mk)
+      .map((item) => `C${item.mk + 1}: ${(item.v * 100).toFixed(1)}%`)
+      .join(" | ");
+
     const mVal = tf.runData.m_values[bestIdx];
     const dsVal = tf.runData.delta_star ? `<br/>δ<sub>i</sub>* = ${tf.runData.delta_star[bestIdx].toFixed(3)}` : "";
+    let compareLine = "";
+    if (tf.compareOtherRun) {
+      const otherRaw = tf.compareOtherRun.labels[bestIdx];
+      const otherMapped = tf.compareOtherMap ? (tf.compareOtherMap[otherRaw] ?? otherRaw) : otherRaw;
+      if (otherMapped !== mappedCluster) {
+        compareLine = `<br/><span style="color:#fde047">⚡ Đổi cụm: C${otherMapped + 1} ↔ C${mappedCluster + 1}</span>`;
+      }
+    }
+
     tooltip.innerHTML = `
-      <strong>Điểm #${bestIdx + 1}</strong> (Cụm ${tf.runData.labels[bestIdx] + 1})<br/>
+      <strong>Điểm #${bestIdx + 1}</strong> (Cụm ${mappedCluster + 1})<br/>
       m<sub>i</sub> = <strong>${mVal.toFixed(3)}</strong>${dsVal}<br/>
-      U: ${uRow}
+      U: ${uRow}${compareLine}
     `;
-    tooltip.style.left = `${Math.min(rect.width - 200, Math.max(8, e.clientX - rect.left + 12))}px`;
-    tooltip.style.top = `${Math.max(8, e.clientY - rect.top - 10)}px`;
-    tooltip.classList.remove("hidden");
+    positionTooltip(tooltip, rect, e.clientX, e.clientY);
   });
 
-  canvas.addEventListener("mouseleave", () => tooltip.classList.add("hidden"));
+  canvas.addEventListener("mouseleave", () => {
+    tooltip.classList.add("hidden");
+    if (state.hoveredPointIdx !== null && state.lastResult) {
+      state.hoveredPointIdx = null;
+      renderScatterSection(state.lastResult);
+    }
+  });
 
-  // Click to add 2D point when Manual tab is active
+  // Click to add 2D point when Manual tab is active (ignore after drag-pan)
   canvas.addEventListener("click", (e) => {
+    if (movedEnough) {
+      movedEnough = false;
+      return;
+    }
     const isManualTab = $("panel-manual").classList.contains("active");
     if (!isManualTab || !$("chk-canvas-draw").checked) return;
     const tf = state.canvasTransforms[canvasId];
     if (!tf) return;
     const rect = canvas.getBoundingClientRect();
-    const mx = (e.clientX - rect.left) * (canvas.width / rect.width);
-    const my = (e.clientY - rect.top) * (canvas.height / rect.height);
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    if (mx < tf.padL || mx > tf.padL + tf.plotW || my < tf.padT || my > tf.padT + tf.plotH) return;
     const xVal = Number(tf.fromPx(mx).toFixed(2));
     const yVal = Number(tf.fromPy(my).toFixed(2));
     state.manualRows.push([xVal, yVal, ""]);
     renderManualTable();
     applyManualData();
     runClustering();
+  });
+}
+
+// --- Hover Tooltips for Secondary Charts (m_i, Fig 1, Convergence) ---
+function attachSecondaryChartInteractions() {
+  // 1. m_i Distribution hover
+  const cMDist = $("canvas-m-dist");
+  const tMDist = $("tooltip-m-dist");
+  cMDist.addEventListener("mousemove", (e) => {
+    const meta = state.chartMeta["canvas-m-dist"];
+    if (!meta || !state.lastResult) return;
+    const rect = cMDist.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    let best = -1, bestD = 14;
+    meta.deltas.forEach((d, i) => {
+      const dist = Math.hypot(meta.toX(d) - mx, meta.toY(meta.ms[i]) - my);
+      if (dist < bestD) { bestD = dist; best = i; }
+    });
+    if (state.chartHover["canvas-m-dist"] !== best) {
+      state.chartHover["canvas-m-dist"] = best;
+      renderMDistribution(state.lastResult);
+    }
+    if (best === -1) { tMDist.classList.add("hidden"); return; }
+    const rawC = meta.labels[best];
+    const cIdx = meta.colorMap ? (meta.colorMap[rawC] ?? rawC) : rawC;
+    tMDist.innerHTML = `
+      <strong>Điểm #${best + 1}</strong> (Cụm ${cIdx + 1})<br/>
+      δ<sub>i</sub>* = <strong>${meta.deltas[best].toFixed(3)}</strong><br/>
+      m<sub>i</sub> = <strong>${meta.ms[best].toFixed(3)}</strong>
+    `;
+    positionTooltip(tMDist, rect, e.clientX, e.clientY);
+  });
+  cMDist.addEventListener("mouseleave", () => {
+    tMDist.classList.add("hidden");
+    state.chartHover["canvas-m-dist"] = -1;
+    if (state.lastResult) renderMDistribution(state.lastResult);
+  });
+
+  // 2. Paper Figure 1 hover
+  const cFig1 = $("canvas-fig1");
+  const tFig1 = $("tooltip-fig1");
+  cFig1.addEventListener("mousemove", (e) => {
+    const meta = state.chartMeta["canvas-fig1"];
+    if (!meta) return;
+    const rect = cFig1.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const r = (mx - meta.padL) / meta.plotW;
+    if (r < 0 || r > 1) {
+      tFig1.classList.add("hidden");
+      state.chartHover["canvas-fig1"] = null;
+      renderFig1Curve();
+      return;
+    }
+    state.chartHover["canvas-fig1"] = r;
+    renderFig1Curve();
+    const lines = meta.curves.map((c) => `<span style="color:${c.color}">●</span> ${c.label}: <strong>${meta.evalU(r, c.m).toFixed(3)}</strong>`).join("<br/>");
+    tFig1.innerHTML = `<strong>d₁/(d₁+d₂) = ${r.toFixed(2)}</strong><br/>${lines}`;
+    positionTooltip(tFig1, rect, e.clientX, e.clientY);
+  });
+  cFig1.addEventListener("mouseleave", () => {
+    tFig1.classList.add("hidden");
+    state.chartHover["canvas-fig1"] = null;
+    renderFig1Curve();
+  });
+
+  // 3. Convergence charts hover
+  [
+    { id: "canvas-obj", tip: "tooltip-obj", isShift: false },
+    { id: "canvas-shift", tip: "tooltip-shift", isShift: true }
+  ].forEach(({ id, tip, isShift }) => {
+    const canvas = $(id);
+    const tooltip = $(tip);
+    canvas.addEventListener("mousemove", (e) => {
+      const meta = state.chartMeta[id];
+      if (!meta || !state.lastResult) return;
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const ratio = (mx - meta.padL) / meta.plotW;
+      if (ratio < -0.02 || ratio > 1.02) {
+        tooltip.classList.add("hidden");
+        state.chartHover[id] = null;
+        renderConvergenceCharts(state.lastResult);
+        return;
+      }
+      const iterIdx = Math.max(0, Math.min(meta.maxLen - 1, Math.round(ratio * (meta.maxLen - 1))));
+      if (state.chartHover[id] !== iterIdx) {
+        state.chartHover[id] = iterIdx;
+        renderConvergenceCharts(state.lastResult);
+      }
+      const rows = meta.seriesList.map((s) => {
+        if (iterIdx >= s.data.length) return `<span style="color:${s.color}">●</span> ${s.label}: <em>đã hội tụ</em>`;
+        const val = isShift && s.raw ? s.raw[iterIdx].toExponential(2) : s.data[iterIdx].toFixed(4);
+        return `<span style="color:${s.color}">●</span> ${s.label}: <strong>${val}</strong>`;
+      }).join("<br/>");
+      tooltip.innerHTML = `<strong>Vòng lặp ${iterIdx + 1}</strong><br/>${rows}`;
+      positionTooltip(tooltip, rect, e.clientX, e.clientY);
+    });
+    canvas.addEventListener("mouseleave", () => {
+      tooltip.classList.add("hidden");
+      state.chartHover[id] = null;
+      if (state.lastResult) renderConvergenceCharts(state.lastResult);
+    });
   });
 }
 
@@ -1004,7 +1718,26 @@ function bindEvents() {
       btn.classList.add("active");
       $(`viz-${btn.dataset.viz}`).classList.add("active");
       $("scatter-options").classList.toggle("hidden", btn.dataset.viz !== "scatter");
+      requestAnimationFrame(redrawActiveViz);
     });
+  });
+
+  // Chart toolbar actions (Reset Zoom & Save PNG)
+  document.querySelectorAll("[data-reset-zoom]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.scatterView = { zoom: 1, panX: 0, panY: 0 };
+      if (state.lastResult) renderScatterSection(state.lastResult);
+    });
+  });
+  document.querySelectorAll("[data-save-png]").forEach((btn) => {
+    btn.addEventListener("click", () => downloadCanvasPNG(btn.dataset.savePng));
+  });
+
+  // Responsive HiDPI redraw on window resize
+  let resizeTimer = null;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(redrawActiveViz, 120);
   });
 
   // Dataset select
@@ -1124,6 +1857,7 @@ function bindEvents() {
   // Canvas interactions
   attachCanvasInteractions("canvas-fcm", "tooltip-fcm");
   attachCanvasInteractions("canvas-mcfcm", "tooltip-mcfcm");
+  attachSecondaryChartInteractions();
 }
 
 function readUploadedFile(file) {

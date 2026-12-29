@@ -555,16 +555,53 @@ body {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface-alt);
-  padding: 10px;
+  padding: 10px 12px 12px;
+  display: flex;
+  flex-direction: column;
 }
 
 .canvas-title {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   font-size: 13px;
   font-weight: 700;
   margin-bottom: 8px;
+}
+
+.canvas-title-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.canvas-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.btn-icon {
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 12px;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-icon:hover {
+  color: var(--primary);
+  border-color: #bfdbfe;
+  background: var(--primary-soft);
 }
 
 .canvas-holder {
@@ -576,10 +613,27 @@ body {
   overflow: hidden;
 }
 
+.canvas-holder-scatter {
+  height: 410px;
+}
+
+.scatter-grid.single-col .canvas-holder-scatter {
+  height: 480px;
+}
+
+.canvas-holder-chart {
+  height: 360px;
+}
+
 canvas {
   display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
+  cursor: crosshair;
+}
+
+canvas.is-panning {
+  cursor: grabbing;
 }
 
 .tooltip {
@@ -587,21 +641,36 @@ canvas {
   pointer-events: none;
   background: rgba(15, 23, 42, 0.94);
   color: #f8fafc;
-  padding: 8px 10px;
+  padding: 8px 11px;
   border-radius: 8px;
   font-size: 11.5px;
-  line-height: 1.45;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
-  max-width: 240px;
-  z-index: 10;
+  line-height: 1.5;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.28);
+  max-width: 260px;
+  z-index: 12;
+  backdrop-filter: blur(4px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.legend-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
 }
 
 .cluster-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 10px;
+  gap: 8px;
   font-size: 12px;
+  color: var(--text-muted);
+}
+
+.chart-tip {
+  font-size: 11.5px;
   color: var(--text-muted);
 }
 
@@ -609,12 +678,62 @@ canvas {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  transition: all 0.15s ease;
+}
+
+.legend-item-clickable {
+  cursor: pointer;
+  background: var(--surface-alt);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.legend-item-clickable:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.legend-item-clickable.is-selected {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.legend-item-clickable.is-dimmed {
+  opacity: 0.45;
 }
 
 .legend-dot {
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.legend-size-sample {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.legend-size-sm {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #64748b;
+  display: inline-block;
+}
+
+.legend-size-lg {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #64748b;
   display: inline-block;
 }
 

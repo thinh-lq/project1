@@ -12,11 +12,11 @@
       <div class="brand-badge">MC</div>
       <div>
         <h1>MC-FCM Studio</h1>
-        <p class="subtitle">Fuzzy C-Means với Đa hệ số mờ hóa m<sub>i</sub> (Khang et al., Algorithms 2020)</p>
+        <p class="subtitle">Ứng dụng Phân cụm Fuzzy C-Means với Đa hệ số mờ hóa m<sub>i</sub></p>
       </div>
     </div>
     <div class="topbar-actions">
-      <button id="btn-theory" class="btn btn-ghost" type="button">Công thức bài báo</button>
+      <button id="btn-theory" class="btn btn-ghost" type="button">Lý thuyết &amp; Công thức</button>
       <button id="btn-export-csv" class="btn btn-ghost" type="button" disabled>Xuất CSV kết quả</button>
       <button id="btn-run-top" class="btn btn-primary" type="button">▶ Chạy phân cụm</button>
     </div>
@@ -40,11 +40,11 @@
 
         <!-- Tab: Built-in -->
         <div class="tab-panel active" id="panel-builtin">
-          <label class="field-label" for="select-dataset">Chọn bộ dữ liệu (UCI &amp; 2D Demo)</label>
+          <label class="field-label" for="select-dataset">Chọn bộ dữ liệu mẫu</label>
           <select id="select-dataset" class="input"></select>
           <p id="dataset-desc" class="hint-text"></p>
           <button id="btn-apply-paper-params" class="btn btn-secondary btn-sm btn-full" type="button">
-            Áp dụng tham số khuyến nghị từ bài báo
+            Áp dụng tham số gợi ý
           </button>
         </div>
 
@@ -162,7 +162,7 @@
           </div>
           <div class="form-group">
             <div class="label-row">
-              <label for="input-alpha">Tham số độ lệch α (Công thức 4)</label>
+              <label for="input-alpha">Tham số độ lệch α</label>
               <span id="val-alpha" class="val-badge">1.0</span>
             </div>
             <div class="slider-row">
@@ -235,7 +235,7 @@
       <!-- METRICS CARDS -->
       <section class="card">
         <div class="card-header">
-          <h2>Độ đo hiệu năng phân cụm (Theo Mục 4 bài báo)</h2>
+          <h2>Độ đo hiệu năng phân cụm</h2>
           <span id="run-summary-meta" class="meta-text">Nhấn "Chạy phân cụm" để xem kết quả</span>
         </div>
         <div class="metrics-grid" id="metrics-grid">
@@ -272,10 +272,14 @@
         <div class="card-header viz-header">
           <div class="tabs tabs-inline" id="viz-tabs">
             <button class="tab active" data-viz="scatter" type="button">Biểu đồ phân cụm</button>
-            <button class="tab" data-viz="m-dist" type="button">Phân bố m<sub>i</sub> &amp; Hình 1</button>
+            <button class="tab" data-viz="m-dist" type="button">Phân bố m<sub>i</sub> &amp; Đường cong U</button>
             <button class="tab" data-viz="convergence" type="button">Hội tụ J(U, V)</button>
           </div>
           <div class="viz-options" id="scatter-options">
+            <label class="checkbox-label">
+              <input type="checkbox" id="chk-show-hull" checked />
+              Vòng bao cụm
+            </label>
             <label class="checkbox-label">
               <input type="checkbox" id="chk-size-by-m" checked />
               Kích thước điểm theo m<sub>i</sub>
@@ -293,26 +297,41 @@
           <div id="scatter-container" class="scatter-grid">
             <div class="canvas-card" id="wrap-canvas-fcm">
               <div class="canvas-title">
-                <span>FCM chuẩn (m cố định)</span>
-                <span id="title-fcm-meta" class="meta-text"></span>
+                <div class="canvas-title-main">
+                  <span>FCM chuẩn (m cố định)</span>
+                  <span id="title-fcm-meta" class="meta-text"></span>
+                </div>
+                <div class="canvas-actions">
+                  <button class="btn-icon" data-reset-zoom="canvas-fcm" title="Đặt lại thu phóng" type="button">⟲</button>
+                  <button class="btn-icon" data-save-png="canvas-fcm" title="Tải ảnh PNG" type="button">⬇</button>
+                </div>
               </div>
-              <div class="canvas-holder">
-                <canvas id="canvas-fcm" width="560" height="400"></canvas>
+              <div class="canvas-holder canvas-holder-scatter">
+                <canvas id="canvas-fcm"></canvas>
                 <div class="tooltip hidden" id="tooltip-fcm"></div>
               </div>
             </div>
             <div class="canvas-card" id="wrap-canvas-mcfcm">
               <div class="canvas-title">
-                <span>MC-FCM (Đa hệ số m<sub>i</sub>)</span>
-                <span id="title-mcfcm-meta" class="meta-text"></span>
+                <div class="canvas-title-main">
+                  <span>MC-FCM (Đa hệ số m<sub>i</sub>)</span>
+                  <span id="title-mcfcm-meta" class="meta-text"></span>
+                </div>
+                <div class="canvas-actions">
+                  <button class="btn-icon" data-reset-zoom="canvas-mcfcm" title="Đặt lại thu phóng" type="button">⟲</button>
+                  <button class="btn-icon" data-save-png="canvas-mcfcm" title="Tải ảnh PNG" type="button">⬇</button>
+                </div>
               </div>
-              <div class="canvas-holder">
-                <canvas id="canvas-mcfcm" width="560" height="400"></canvas>
+              <div class="canvas-holder canvas-holder-scatter">
+                <canvas id="canvas-mcfcm"></canvas>
                 <div class="tooltip hidden" id="tooltip-mcfcm"></div>
               </div>
             </div>
           </div>
-          <div id="cluster-legend" class="cluster-legend"></div>
+          <div class="legend-bar">
+            <div id="cluster-legend" class="cluster-legend"></div>
+            <span class="chart-tip">Cuộn chuột để zoom • Kéo để di chuyển • Click cụm để làm nổi bật</span>
+          </div>
         </div>
 
         <!-- VIZ 2: M DISTRIBUTION & FIG 1 -->
@@ -320,19 +339,31 @@
           <div class="scatter-grid">
             <div class="canvas-card">
               <div class="canvas-title">
-                <span>Ánh xạ mật độ δ<sub>i</sub>* → hệ số m<sub>i</sub> (Công thức 4)</span>
-                <span id="m-stats-meta" class="meta-text"></span>
+                <div class="canvas-title-main">
+                  <span>Ánh xạ mật độ δ<sub>i</sub>* → hệ số m<sub>i</sub></span>
+                  <span id="m-stats-meta" class="meta-text"></span>
+                </div>
+                <div class="canvas-actions">
+                  <button class="btn-icon" data-save-png="canvas-m-dist" title="Tải ảnh PNG" type="button">⬇</button>
+                </div>
               </div>
-              <div class="canvas-holder">
-                <canvas id="canvas-m-dist" width="560" height="360"></canvas>
+              <div class="canvas-holder canvas-holder-chart">
+                <canvas id="canvas-m-dist"></canvas>
+                <div class="tooltip hidden" id="tooltip-m-dist"></div>
               </div>
             </div>
             <div class="canvas-card">
               <div class="canvas-title">
-                <span>Đường cong độ thuộc U theo m (Minh họa Hình 1 bài báo, C=2)</span>
+                <div class="canvas-title-main">
+                  <span>Đường cong độ thuộc U theo hệ số m (C = 2)</span>
+                </div>
+                <div class="canvas-actions">
+                  <button class="btn-icon" data-save-png="canvas-fig1" title="Tải ảnh PNG" type="button">⬇</button>
+                </div>
               </div>
-              <div class="canvas-holder">
-                <canvas id="canvas-fig1" width="560" height="360"></canvas>
+              <div class="canvas-holder canvas-holder-chart">
+                <canvas id="canvas-fig1"></canvas>
+                <div class="tooltip hidden" id="tooltip-fig1"></div>
               </div>
             </div>
           </div>
@@ -342,15 +373,31 @@
         <div class="viz-panel" id="viz-convergence">
           <div class="scatter-grid">
             <div class="canvas-card">
-              <div class="canvas-title"><span>Hàm mục tiêu J(U, V) qua các vòng lặp</span></div>
-              <div class="canvas-holder">
-                <canvas id="canvas-obj" width="560" height="340"></canvas>
+              <div class="canvas-title">
+                <div class="canvas-title-main">
+                  <span>Hàm mục tiêu J(U, V) qua các vòng lặp</span>
+                </div>
+                <div class="canvas-actions">
+                  <button class="btn-icon" data-save-png="canvas-obj" title="Tải ảnh PNG" type="button">⬇</button>
+                </div>
+              </div>
+              <div class="canvas-holder canvas-holder-chart">
+                <canvas id="canvas-obj"></canvas>
+                <div class="tooltip hidden" id="tooltip-obj"></div>
               </div>
             </div>
             <div class="canvas-card">
-              <div class="canvas-title"><span>Độ dịch chuyển tâm cụm ||V<sup>(l)</sup> − V<sup>(l+1)</sup>|| (log<sub>10</sub>)</span></div>
-              <div class="canvas-holder">
-                <canvas id="canvas-shift" width="560" height="340"></canvas>
+              <div class="canvas-title">
+                <div class="canvas-title-main">
+                  <span>Độ dịch chuyển tâm cụm ||V<sup>(l)</sup> − V<sup>(l+1)</sup>|| (log<sub>10</sub>)</span>
+                </div>
+                <div class="canvas-actions">
+                  <button class="btn-icon" data-save-png="canvas-shift" title="Tải ảnh PNG" type="button">⬇</button>
+                </div>
+              </div>
+              <div class="canvas-holder canvas-holder-chart">
+                <canvas id="canvas-shift"></canvas>
+                <div class="tooltip hidden" id="tooltip-shift"></div>
               </div>
             </div>
           </div>
@@ -385,31 +432,30 @@
     </section>
   </main>
 
-  <!-- PAPER FORMULAS MODAL -->
+  <!-- THEORY & FORMULAS MODAL -->
   <div id="theory-modal" class="modal hidden">
     <div class="modal-backdrop" id="modal-close-bg"></div>
     <div class="modal-dialog">
       <div class="modal-header">
-        <h3>Tóm tắt lý thuyết &amp; Công thức bài báo MC-FCM (2020)</h3>
+        <h3>Tóm tắt lý thuyết &amp; Công thức thuật toán MC-FCM</h3>
         <button id="btn-modal-close" class="btn btn-ghost btn-xs" type="button">✕</button>
       </div>
       <div class="modal-body">
-        <p><strong>Bài báo gốc:</strong> Tran Dinh Khang, Nguyen Duc Vuong, Manh-Kien Tran, Michael Fowler, <em>"Fuzzy C-Means Clustering Algorithm with Multiple Fuzzification Coefficients"</em>, Algorithms 2020, 13, 158.</p>
-        <h4>1. Tính hệ số mờ hóa riêng m<sub>i</sub> (Mục 3.1, Công thức 4)</h4>
+        <h4>1. Tính hệ số mờ hóa riêng m<sub>i</sub></h4>
         <ul>
           <li>Khoảng cách cặp phần tử: <code>δ<sub>ij</sub> = ||X<sub>i</sub> − X<sub>j</sub>||</code></li>
           <li>Sắp xếp <code>δ<sub>ij</sub></code> tăng dần theo <code>j</code>, tính tổng khoảng cách đến <code>⌊N/C⌋</code> láng giềng gần nhất: <code>δ<sub>i</sub>* = ∑<sub>j ≤ N/C</sub> δ'<sub>ij</sub></code>.</li>
           <li>Ánh xạ về đoạn <code>[m<sub>L</sub>, m<sub>U</sub>]</code>: <code>m<sub>i</sub> = m<sub>L</sub> + (m<sub>U</sub> − m<sub>L</sub>) · ((δ<sub>i</sub>* − δ<sub>min</sub>) / (δ<sub>max</sub> − δ<sub>min</sub>))<sup>α</sup></code>.</li>
           <li><strong>Ý nghĩa:</strong> Vùng mật độ cao (lõi cụm, δ<sub>i</sub>* nhỏ) → m<sub>i</sub> nhỏ giúp hội tụ nhanh, phân tách rõ. Vùng mật độ thấp (biên cụm, nhiễu, δ<sub>i</sub>* lớn) → m<sub>i</sub> lớn giúp độ thuộc linh hoạt hơn.</li>
         </ul>
-        <h4>2. Hàm mục tiêu &amp; Cập nhật MC-FCM (Mục 3.2, Công thức 5, 7, 10)</h4>
+        <h4>2. Hàm mục tiêu &amp; Quy tắc cập nhật MC-FCM</h4>
         <ul>
           <li>Hàm mục tiêu: <code>J(U, V) = ∑<sub>i=1..N</sub> ∑<sub>k=1..C</sub> U(i,k)<sup>m<sub>i</sub></sup> · ||X<sub>i</sub> − V<sub>k</sub>||<sup>2</sup></code></li>
-          <li>Cập nhật ma trận độ thuộc (CT 10): <code>U(i,k) = [ ∑<sub>j=1..C</sub> (D(i,k) / D(i,j))<sup>2/(m<sub>i</sub>−1)</sup> ]<sup>−1</sup></code></li>
-          <li>Cập nhật tâm cụm (CT 7): <code>V<sub>k</sub> = (∑<sub>i</sub> U(i,k)<sup>m<sub>i</sub></sup> X<sub>i</sub>) / (∑<sub>i</sub> U(i,k)<sup>m<sub>i</sub></sup>)</code></li>
+          <li>Cập nhật ma trận độ thuộc: <code>U(i,k) = [ ∑<sub>j=1..C</sub> (D(i,k) / D(i,j))<sup>2/(m<sub>i</sub>−1)</sup> ]<sup>−1</sup></code></li>
+          <li>Cập nhật tâm cụm: <code>V<sub>k</sub> = (∑<sub>i</sub> U(i,k)<sup>m<sub>i</sub></sup> X<sub>i</sub>) / (∑<sub>i</sub> U(i,k)<sup>m<sub>i</sub></sup>)</code></li>
           <li>Dừng khi <code>||V<sup>(l)</sup> − V<sup>(l+1)</sup>|| &lt; ε</code>.</li>
         </ul>
-        <h4>3. Năm độ đo hiệu năng (Mục 4)</h4>
+        <h4>3. Năm độ đo đánh giá hiệu năng</h4>
         <ul>
           <li><strong>DB (Davies–Bouldin) ↓:</strong> Tỉ lệ độ phân tán nội cụm trên khoảng cách liên cụm. Nhỏ hơn là tốt hơn.</li>
           <li><strong>ASWC (Alternative Silhouette Width) ↑:</strong> Trung bình <code>b<sub>k,i</sub> / (a<sub>k,i</sub> + ε)</code>. Lớn hơn là tốt hơn.</li>

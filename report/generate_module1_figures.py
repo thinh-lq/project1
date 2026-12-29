@@ -190,9 +190,24 @@ def make_convergence_plot() -> None:
     save_fig(fig, "fig_convergence_wine.png")
 
 
+def _make_synthetic_fig2_dataset() -> dict:
+    """Tạo bộ 2D hai cụm chênh lệch kích thước (minh họa Hình 2 bài báo Khang et al., 2020)."""
+    rng = np.random.default_rng(7)
+    c0 = rng.normal(loc=[2.0, 4.0], scale=0.35, size=(45, 2))
+    c1 = rng.normal(loc=[5.6, 4.0], scale=1.25, size=(95, 2))
+    X = np.vstack([c0, c1])
+    y = np.concatenate([np.zeros(len(c0), dtype=int), np.ones(len(c1), dtype=int)])
+    return {
+        "X": X,
+        "y": y,
+        "default_c": 2,
+        "recommended_params": {"m": 2.0, "m_L": 1.2, "m_U": 6.0, "alpha": 1.5},
+    }
+
+
 def make_2d_comparison() -> None:
     """Hình 4: Phân cụm 2D FCM vs MC-FCM trên synthetic_fig2 (minh họa Hình 2 bài báo gốc)."""
-    ds = load_builtin_dataset("synthetic_fig2")
+    ds = _make_synthetic_fig2_dataset()
     X = ds["X"]
     y = ds["y"]
     c = ds["default_c"]

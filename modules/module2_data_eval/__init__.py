@@ -1,25 +1,53 @@
-"""Public API của Module 2 (Quản lý dữ liệu & Đánh giá hiệu năng)."""
+"""Public API của Module 2 (Quản lý dữ liệu & Đánh giá hiệu năng phân cụm)."""
 
-from .datasets import list_builtin_datasets, load_builtin_dataset, parse_csv_text
+from .datasets import (
+    DATASET_REGISTRY,
+    list_builtin_datasets,
+    load_builtin_dataset,
+    parse_csv_text,
+    summarize_dataset,
+)
 from .metrics import (
+    CORE_METRIC_SPECS,
+    adjusted_rand_index,
     align_and_compare_labels,
     alternative_silhouette_width_criterion,
+    calinski_harabasz_index,
     davies_bouldin_index,
     evaluate_clustering,
+    evaluate_extended_criteria,
+    evaluate_single_metric,
+    jaccard_index,
     mean_accuracy,
+    partition_coefficient,
+    partition_entropy,
     pbm_index,
     rand_index,
+    rank_candidate_partitions,
+    silhouette_width_criterion,
 )
 
 __all__ = [
+    "DATASET_REGISTRY",
     "list_builtin_datasets",
     "load_builtin_dataset",
     "parse_csv_text",
+    "summarize_dataset",
     "davies_bouldin_index",
     "alternative_silhouette_width_criterion",
+    "silhouette_width_criterion",
     "pbm_index",
+    "calinski_harabasz_index",
     "rand_index",
+    "adjusted_rand_index",
+    "jaccard_index",
     "mean_accuracy",
+    "partition_coefficient",
+    "partition_entropy",
+    "CORE_METRIC_SPECS",
     "evaluate_clustering",
+    "evaluate_single_metric",
+    "evaluate_extended_criteria",
     "align_and_compare_labels",
+    "rank_candidate_partitions",
 ]

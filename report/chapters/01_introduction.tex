@@ -25,7 +25,7 @@ Xuất phát từ giá trị khoa học và nhu cầu thực nghiệm minh họa
 \begin{itemize}
     \item \textbf{Hệ thống hóa cơ sở lý thuyết:} Nghiên cứu đầy đủ mô hình toán học của FCM chuẩn, thuật toán đối chứng FCMT2I, thuật toán MC-FCM và cơ sở xây dựng năm tiêu chí đánh giá hiệu năng phân cụm (DB, ASWC, PBM, RI, MA).
     \item \textbf{Cài đặt và tối ưu hóa thuật toán lõi:} Hiện thực chính xác các công thức cập nhật, đảm bảo tính ổn định số học khi $m_i \to 1^+$, tối ưu bước tính mật độ lân cận $\delta_i^*$ và hệ số $m_i$ về đúng độ phức tạp $O(N^2)$, đồng thời bổ sung thuật toán đối chứng FCMT2I và cơ chế đa khởi tạo (\texttt{multi-start}).
-    \item \textbf{Quản lý dữ liệu và đánh giá định lượng:} Xây dựng kho dữ liệu mẫu gồm các bộ dữ liệu chuẩn UCI cùng dữ liệu mô phỏng hai chiều, hoàn thiện bộ phân tích cú pháp tệp CSV/TXT/TSV và cài đặt chuẩn xác các độ đo nội tại, ngoại tại cùng phép căn chỉnh nhãn tối ưu Hungarian.
+    \item \textbf{Quản lý dữ liệu và đánh giá định lượng:} Cung cấp 6 bộ dữ liệu chuẩn quốc tế (5 bộ UCI: IRIS, WINE, WDBC, ECOLI, HEART và bộ 2D kinh điển RUSPINI 1970), hoàn thiện bộ đọc \& làm sạch tệp CSV/TXT/TSV linh hoạt và cài đặt chuẩn xác các độ đo nội tại, ngoại tại cùng phép căn chỉnh nhãn tối ưu Hungarian.
     \item \textbf{Tích hợp và trực quan hóa tương tác:} Phát triển ứng dụng web cục bộ \textbf{MC-FCM Studio} cho phép so sánh công bằng FCM và MC-FCM trên cùng tâm khởi tạo $V^{(0)}$, quan sát ánh xạ mật độ $\delta_i^* \to m_i$, đường cong độ thuộc theo $m$, quá trình hội tụ hàm mục tiêu $J(U, V)$ và tùy chỉnh trực tiếp giá trị $m_i$ cho từng phần tử.
 \end{itemize}
 
@@ -33,7 +33,7 @@ Xuất phát từ giá trị khoa học và nhu cầu thực nghiệm minh họa
 \begin{itemize}
     \item \textbf{Đối tượng dữ liệu:} Dữ liệu dạng bảng số biểu diễn bởi ma trận thực $X \in \mathbb{R}^{N \times d}$ ($N \ge 2$, $d \ge 1$), áp dụng được cho cả hai kịch bản có nhãn lớp tham chiếu và không có nhãn.
     \item \textbf{Thuật toán triển khai:} FCM chuẩn \cite{bezdek1984fcm}, MC-FCM \cite{khang2020mcfcm} và thuật toán đối chứng FCMT2I dựa trên giảm kiểu Karnik--Mendel \cite{hwang2007it2fcm,wu2007ekm}.
-    \item \textbf{Dữ liệu thực nghiệm:} Ba bộ dữ liệu chuẩn từ kho UCI \cite{uci2013repository} (IRIS, WINE, WDBC) phục vụ đối chiếu với kết quả trong công bố gốc \cite{khang2020mcfcm}, cùng hai bộ dữ liệu tổng hợp hai chiều nhằm trực quan hóa ảnh hưởng của mật độ không đồng đều, nhiễu và kích thước cụm chênh lệch.
+    \item \textbf{Dữ liệu thực nghiệm:} 6 bộ dữ liệu chuẩn quốc tế gồm 5 bộ từ kho UCI \cite{uci2013repository} (IRIS, WINE, WDBC, ECOLI, HEART) và bộ 2D kinh điển RUSPINI (1970); riêng minh họa phân cụm 2D lệch kích thước trong Chương~\ref{chap:experiments} sử dụng thêm dữ liệu tổng hợp theo Hình~2 của công bố gốc \cite{khang2020mcfcm}.
     \item \textbf{Môi trường và công nghệ:} Ngôn ngữ Python 3 (thư viện NumPy, SciPy, scikit-learn) cho tầng tính toán và máy chủ REST API cục bộ; HTML5, CSS3 và JavaScript thuần (kết hợp HTML5 Canvas) cho tầng giao diện nhằm đảm bảo hệ thống gọn nhẹ và dễ tái lập.
 \end{itemize}
 
@@ -57,7 +57,7 @@ Nhằm đảm bảo tính mô-đun hóa cao và thuận lợi cho việc kiểm 
     arrow/.style={-{Stealth[length=2.5mm]}, thick, color=black!75}
 ]
     \node[box] (m1) {\textbf{Module 1}\\Lõi thuật toán \& Tiền xử lý\\[3pt]\footnotesize\texttt{fuzzification.py}\\\texttt{fcm.py}\\\texttt{preprocessing.py}};
-    \node[box, right=of m1] (m2) {\textbf{Module 2}\\Dữ liệu \& Đánh giá\\[3pt]\footnotesize\texttt{datasets.py}\\\texttt{metrics.py}\\\texttt{test\_module2.py}};
+    \node[box, right=of m1] (m2) {\textbf{Module 2}\\Dữ liệu \& Đánh giá\\[3pt]\footnotesize\texttt{datasets.py}, \texttt{data/}\\\texttt{metrics/\{db..ma\}.py}\\\texttt{test\_module2.py}};
     \node[box, right=of m2] (m3) {\textbf{Module 3}\\Giao diện Web \& API\\[3pt]\footnotesize\texttt{server.py}\\\texttt{static/index,css,js}\\\texttt{run.py}};
 
     \node[contract, below=1.0cm of m2] (ct) {Hợp đồng dữ liệu chung: \texttt{modules/contracts.py} \\ \footnotesize (\texttt{ClusteringResult}, \texttt{DatasetBundle}, \texttt{MetricsResult})};
@@ -91,8 +91,8 @@ Cài đặt và tối ưu FCM, MC-FCM, FCMT2I, \texttt{multi-start}, chuẩn hó
 10/10 ca kiểm thử \\
 \midrule
 Module 2 & \texttt{modules/}\newline\texttt{module2\_data\_eval/} &
-Quản lý dữ liệu UCI và 2D mô phỏng, bộ phân tích CSV/TXT/TSV, 5 độ đo hiệu năng và khớp nhãn Hungarian. &
-3/3 ca kiểm thử \\
+Quản lý 6 bộ dữ liệu chuẩn (5 UCI + RUSPINI), parser làm sạch CSV/TXT/TSV, 5 tệp độ đo DB/ASWC/PBM/RI/MA \& khớp nhãn Hungarian. &
+4/4 ca kiểm thử \\
 \midrule
 Module 3 & \texttt{modules/}\newline\texttt{module3\_web\_ui/}\newline\& \texttt{run.py} &
 Thiết kế REST API, giao diện trực quan hóa, chỉnh sửa $m_i$ thủ công, xuất CSV và tích hợp hệ thống. &

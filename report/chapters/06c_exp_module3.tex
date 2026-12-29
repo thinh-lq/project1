@@ -9,7 +9,7 @@
 Bộ kiểm thử \texttt{modules/module3\_web\_ui/test\_module3.py} khởi chạy máy chủ cục bộ \texttt{ThreadingHTTPServer} và kiểm chứng các luồng tích hợp (kết quả: \texttt{PASS}):
 \begin{itemize}
     \item Tải trang chủ \texttt{GET /} trả về giao diện \texttt{MC-FCM Studio}.
-    \item Kiểm tra \texttt{GET /api/health}, \texttt{GET /api/datasets} (5 bộ) và \texttt{GET /api/datasets/iris}.
+    \item Kiểm tra \texttt{GET /api/health}, \texttt{GET /api/datasets} (6 bộ chuẩn) và \texttt{GET /api/datasets/iris}.
     \item Gửi \texttt{POST /api/cluster} ở chế độ \texttt{compare} trên IRIS ($C=3, m=2{,}0, m_L=1{,}1, m_U=9{,}1, \alpha=2{,}5, \text{seed}=42$): cả FCM và MC-FCM đều hội tụ, trả về khối \texttt{comparison} xác định có \textbf{9 điểm đổi cụm}.
 \end{itemize}
 Ngoài ra, kiểm thử tích hợp toàn hệ thống \texttt{python3 -m tests.test\_mcfcm} cũng đạt trạng thái \texttt{PASS}.

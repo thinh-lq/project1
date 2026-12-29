@@ -5,70 +5,215 @@
 \chapter{Module 2: Dữ liệu và đánh giá hiệu năng}
 \label{chap:module2}
 
-\begin{todobox}[Hoàn thiện nội dung Chương 4]
-Khung chương này đã được dựng chính xác theo mã nguồn \texttt{modules/module2\_data\_eval/}. Bạn hãy bổ sung: (1) giải thích chi tiết hơn các quyết định xử lý biên trong \texttt{datasets.py} và \texttt{metrics.py}; (2) mô tả phần mở rộng (nếu có, ví dụ thêm bộ dữ liệu ECOLI và HEART từ UCI); (3) hình ảnh/biểu đồ phân bố dữ liệu nếu cần (đặt trong \texttt{figures/module2/}).
-\end{todobox}
-
-\section{Vai trò và cấu trúc của Module 2}
-Module 2 (\texttt{modules/module2\_data\_eval/}) đảm nhiệm toàn bộ khâu cung cấp dữ liệu đầu vào và đánh giá định lượng chất lượng phân cụm, tuân thủ hợp đồng dữ liệu \texttt{DatasetBundle} và \texttt{MetricsResult} trong \texttt{modules/contracts.py}. Cấu trúc tệp gồm:
+\section{Vai trò và kiến trúc của Module 2}
+Trong kiến trúc tổng thể của hệ thống, Module 2 (\texttt{modules/module2\_data\_eval/}) đảm nhiệm hai chức năng độc lập: (i) \textbf{quản lý, phân tích và làm sạch dữ liệu đầu vào} theo chuẩn \texttt{DatasetBundle}, và (ii) \textbf{đánh giá định lượng chất lượng phân cụm} cùng so sánh sự khác biệt giữa các phân hoạch theo chuẩn \texttt{MetricsResult} trong \texttt{modules/contracts.py}. Module được thiết kế tách biệt hoàn toàn với lõi thuật toán (Module 1) và giao diện người dùng (Module 3), gồm các thành phần:
 \begin{itemize}
-    \item \texttt{datasets.py}: quản lý 5 bộ dữ liệu mẫu (3 bộ chuẩn UCI và 2 bộ 2D tổng hợp) và bộ phân tích cú pháp tệp CSV/TXT/TSV/khoảng trắng.
-    \item \texttt{metrics.py}: cài đặt đầy đủ 5 độ đo đánh giá phân cụm (DB, ASWC, PBM, RI, MA) cùng hàm căn chỉnh nhãn tối ưu Hungarian.
-    \item \texttt{\_\_init\_\_.py}: công bố API public của module.
-    \item \texttt{test\_module2.py}: kiểm thử độc lập bộ dữ liệu mẫu, parser CSV và độ đo đánh giá.
+    \item \texttt{datasets.py}: quản lý 6 bộ dữ liệu chuẩn quốc tế (5 bộ UCI và bộ 2D Ruspini 1970), bộ phân tích tệp văn bản \texttt{parse\_csv\_text} và hàm thống kê chất lượng dữ liệu \texttt{summarize\_dataset}.
+    \item \texttt{data/}: lưu trữ ngoại tuyến bản dữ liệu gốc \texttt{ecoli.data}, \texttt{heart\_cleveland.data} \cite{uci2013repository} và \texttt{ruspini.csv} \cite{rdatasets_ruspini} giúp hệ thống vận hành ổn định không phụ thuộc kết nối mạng.
+    \item \texttt{metrics/}: tách riêng 5 độ đo cốt lõi thành 5 tệp Python độc lập, tường minh và dễ bảo trì: \texttt{db.py}, \texttt{aswc.py}, \texttt{pbm.py}, \texttt{ri.py}, \texttt{ma.py}; cùng \texttt{extended.py} chứa các chỉ số mở rộng, hàm căn chỉnh nhãn \texttt{align\_and\_compare\_labels} và hàm bầu chọn số cụm tối ưu \texttt{rank\_candidate\_partitions}.
+    \item \texttt{\_\_init\_\_.py} và \texttt{test\_module2.py}: công bố API public và bộ kiểm thử đơn vị độc lập.
 \end{itemize}
 
-\section{Quản lý bộ dữ liệu mẫu (\texttt{datasets.py})}
-Hệ thống cung cấp sẵn 5 bộ dữ liệu thông qua hai hàm \texttt{list\_builtin\_datasets} và \texttt{load\_builtin\_dataset}, được tóm tắt tại Bảng~\ref{tab:m2-datasets}.
+Hình~\ref{fig:m2-arch} minh họa hai luồng xử lý độc lập trong Module 2 và cách trao đổi dữ liệu với các module còn lại.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=0.55cm and 0.9cm,
+    box/.style={rectangle, rounded corners=3pt, draw=primaryblue!85, thick, fill=blue!4, text width=4.3cm, align=center, font=\footnotesize, minimum height=0.82cm},
+    sub/.style={rectangle, rounded corners=3pt, draw=accentgreen!85, thick, fill=green!5, text width=4.3cm, align=center, font=\footnotesize, minimum height=0.82cm},
+    io/.style={rectangle, rounded corners=10pt, draw=hustred!85, thick, fill=red!4, text width=4.3cm, align=center, font=\footnotesize\bfseries, minimum height=0.78cm},
+    arr/.style={-{Stealth[length=2.2mm]}, thick}
+]
+    \node[io] (src) {Nguồn dữ liệu đầu vào\\(6 bộ chuẩn / Tệp CSV--TXT)};
+    \node[box, below=of src] (parse) {\texttt{datasets.py}\\Nhận diện tách cột, lọc ID,\\điền khuyết trung vị (\textit{median})};
+    \node[sub, below=of parse] (bundle) {\texttt{DatasetBundle} ($X, y$)\\+ \texttt{summarize\_dataset}};
+
+    \node[io, right=2.1cm of src] (pred) {Nhãn cụm từ Module 1\\($\hat{y}_{\text{FCM}}$, $\hat{y}_{\text{MC-FCM}}$, $U$)};
+    \node[box, below=of pred] (metrics) {Gói \texttt{metrics/}\\5 tệp riêng: \texttt{db}, \texttt{aswc}, \texttt{pbm},\\ \texttt{ri}, \texttt{ma} + \texttt{extended.py}};
+    \node[sub, below=of metrics] (eval) {\texttt{MetricsResult} + Khớp nhãn\\Hungarian \& điểm đổi cụm};
+
+    \draw[arr] (src) -- (parse);
+    \draw[arr] (parse) -- (bundle);
+    \draw[arr] (pred) -- (metrics);
+    \draw[arr] (metrics) -- (eval);
+    \draw[arr, dashed] (bundle.east) -- node[above, font=\scriptsize\itshape] {Cung cấp $X, y$} (metrics.west |- bundle.east);
+\end{tikzpicture}
+\caption{Kiến trúc hai luồng dữ liệu và đánh giá hiệu năng của Module 2}
+\label{fig:m2-arch}
+\end{figure}
+
+% ==============================================================================
+\section{Hệ thống bộ dữ liệu thực nghiệm và cơ sở khoa học lựa chọn}
+\label{sec:m2-datasets}
+
+Để bảo đảm tính khách quan trong đánh giá thuật toán và tránh thiên vị hình học do dữ liệu tự sinh gây ra, hệ thống tích hợp hoàn toàn \textbf{6 bộ dữ liệu chuẩn quốc tế}: 5 bộ dữ liệu đa chiều từ kho UCI Machine Learning Repository \cite{uci2013repository} (IRIS, WINE, WDBC, ECOLI, HEART) và 1 bộ dữ liệu 2 chiều kinh điển là \textbf{RUSPINI} \cite{ruspini1970}. Bảng~\ref{tab:m2-datasets} tổng hợp đặc trưng thống kê, tham số gợi ý và nguồn gốc của cả 6 bộ dữ liệu.
 
 \begin{table}[H]
 \centering
-\small
-\setlength{\tabcolsep}{4pt}
-\caption{Danh sách các bộ dữ liệu tích hợp trong Module 2}
+\scriptsize
+\setlength{\tabcolsep}{3.2pt}
+\caption{Tổng hợp 6 bộ dữ liệu chuẩn quốc tế tích hợp trong Module 2}
 \label{tab:m2-datasets}
-\begin{tabular}{L{2.8cm} C{1.1cm} C{1.1cm} C{1.0cm} C{2.6cm} L{4.5cm}}
+\begin{tabular}{L{1.75cm} C{0.75cm} C{0.6cm} C{0.55cm} C{1.2cm} C{1.85cm} C{1.95cm} L{4.05cm}}
 \toprule
-\textbf{Bộ dữ liệu} & \textbf{$N$} & \textbf{$d$} & \textbf{$C$} & \textbf{Tham số gợi ý} & \textbf{Mục đích} \\
+\textbf{Bộ dữ liệu} & \textbf{$N$} & \textbf{$d$} & \textbf{$C$} & \textbf{Lệch lớp} & \textbf{Miền giá trị} & \textbf{$(m_L, m_U, \alpha)$} & \textbf{Nguồn dữ liệu} \\
 \midrule
-\texttt{synthetic\_2d} & 182 & 2 & 3 & $(1.2, 5.0, 1.0)$ & Minh họa mật độ không đều, điểm biên và nhiễu. \\
-\texttt{synthetic\_fig2} & 140 & 2 & 2 & $(1.2, 6.0, 1.5)$ & Minh họa 2 cụm lệch kích thước (Hình 2 bài báo \cite{khang2020mcfcm}). \\
-\texttt{iris} (UCI) & 150 & 4 & 3 & $(1.1, 9.1, 2.5)$ & Đối chiếu Bảng 5 bài báo \cite{khang2020mcfcm}. \\
-\texttt{wine} (UCI) & 178 & 13 & 3 & $(1.1, 6.1, 0.7)$ & Đối chiếu Bảng 6 bài báo \cite{khang2020mcfcm}. \\
-\texttt{wdbc} (UCI) & 569 & 30 & 2 & $(3.1, 9.1, 0.7)$ & Đối chiếu Bảng 4 bài báo \cite{khang2020mcfcm}. \\
+\textbf{IRIS} & 150 & 4 & 3 & $1{,}0\times$ & $[0{,}1;\; 7{,}9]$ & $(1{,}1;\; 9{,}1;\; 2{,}5)$ & UCI \cite{uci_iris} (qua \texttt{scikit-learn} \cite{pedregosa2011sklearn}) \\
+\textbf{WINE} & 178 & 13 & 3 & $1{,}5\times$ & $[0{,}13;\; 1680]$ & $(1{,}1;\; 6{,}1;\; 0{,}7)$ & UCI \cite{uci_wine} (qua \texttt{scikit-learn} \cite{pedregosa2011sklearn}) \\
+\textbf{WDBC} & 569 & 30 & 2 & $1{,}7\times$ & $[0;\; 4254]$ & $(3{,}1;\; 9{,}1;\; 0{,}7)$ & UCI \cite{uci_wdbc} (qua \texttt{scikit-learn} \cite{pedregosa2011sklearn}) \\
+\textbf{ECOLI} & 336 & 7 & 8 & $71{,}5\times$ & $[0;\; 1]$ & $(5{,}5;\; 6{,}5;\; 0{,}1)$ & Kho UCI \cite{uci_ecoli} (\texttt{ecoli.data}) \\
+\textbf{HEART} & 303 & 13 & 2 & $1{,}2\times$ & $[0;\; 564]$ & $(1{,}1;\; 4{,}1;\; 1{,}7)$ & Kho UCI Cleveland \cite{uci_heart} \\
+\textbf{RUSPINI} & 75 & 2 & 4 & $1{,}5\times$ & $[4;\; 156]$ & $(1{,}2;\; 4{,}5;\; 1{,}2)$ & Ruspini (1970) \cite{ruspini1970,rdatasets_ruspini} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\begin{todobox}[Dữ liệu mở rộng]
-Nếu nhóm có bổ sung thêm 2 bộ dữ liệu \textbf{ECOLI} ($N=336, d=7, C=8$) và \textbf{HEART} ($N=303, d=13, C=2$) từ UCI \cite{uci2013repository} cho đủ 5 bộ trong Bảng 1 bài báo \cite{khang2020mcfcm}, hãy cập nhật thêm 2 dòng vào Bảng~\ref{tab:m2-datasets} và mô tả cách tải/làm sạch dữ liệu tại đây.
-\end{todobox}
+\subsection{Cơ sở khoa học lựa chọn từng bộ dữ liệu}
+Sáu bộ dữ liệu trên được tuyển chọn nhằm kiểm định thuật toán phân cụm mờ đa hệ số trên \textbf{6 kịch bản thách thức bổ trợ lẫn nhau}:
 
-\section{Bộ phân tích tệp CSV/TXT/TSV đầu vào}
-Hàm \texttt{parse\_csv\_text} hỗ trợ người dùng tải dữ liệu tùy ý theo định dạng văn bản với các cơ chế tự động:
 \begin{enumerate}
-    \item \textbf{Tự nhận diện dấu phân cách:} Kiểm tra lần lượt dấu phẩy (\texttt{,}), chấm phẩy (\texttt{;}), tab (\texttt{\textbackslash t}) và khoảng trắng.
-    \item \textbf{Tự nhận diện dòng tiêu đề (\textit{header}):} So sánh số lượng giá trị chuyển đổi được sang kiểu số thực giữa dòng đầu tiên và dòng thứ hai.
-    \item \textbf{Tự nhận diện cột nhãn:} Nếu người dùng không chỉ định \texttt{label\_column} và cột cuối cùng chứa giá trị không phải số, tự động tách làm nhãn lớp và ánh xạ sang số nguyên $0, 1, \dots, K-1$.
-    \item \textbf{Kiểm tra dữ liệu lỗi:} Báo lỗi rõ ràng khi tệp có ít hơn 2 dòng hợp lệ, thiếu cột thuộc tính dạng số hoặc chứa giá trị không chuyển đổi được thành số ở cột thuộc tính.
+    \item \textbf{IRIS ($N=150, d=4, C=3$, cân bằng $50:50:50$) \cite{uci_iris}:}
+    Kiểm định bài toán \textbf{ranh giới chồng lấn cục bộ}. Trong không gian 4 chiều, lớp \textit{Setosa} tách biệt tuyến tính rõ ràng trong khi hai lớp \textit{Versicolor} và \textit{Virginica} giao thoa mạnh tại vùng biên. Đặc tính này thử thách trực tiếp cơ chế gán hệ số $m_i$ thấp cho phần tử lõi và $m_i$ cao hơn cho phần tử nằm trên ranh giới giữa hai cụm chồng lấn \cite{khang2020mcfcm}.
+
+    \item \textbf{WINE ($N=178, d=13, C=3$, lệch lớp $1{,}5\times$) \cite{uci_wine}:}
+    Kiểm định bài toán \textbf{chênh lệch thang đo thuộc tính cực lớn} trong không gian trung bình ($d=13$). Biên độ giữa các chỉ số hóa học chênh lệch hơn $10^4$ lần (ví dụ \textit{Proline} đạt $1680$ so với \textit{Nonflavanoid phenols} khoảng $0{,}13$), tạo điều kiện đánh giá ảnh hưởng của độ lớn thuộc tính tới khoảng cách Euclid, tốc độ hội tụ và tác động của bước chuẩn hóa Min-Max / Z-Score.
+
+    \item \textbf{WDBC ($N=569, d=30, C=2$) \cite{uci_wdbc}:}
+    Kiểm định khả năng mở rộng ở \textbf{số chiều cao ($d=30$) và quy mô mẫu lớn ($N=569$)} trên bài toán phân loại khối u y sinh. Khi số chiều tăng, khoảng cách giữa các điểm có xu hướng đồng đều hóa (\textit{curse of dimensionality}), đồng thời quy mô $N=569$ kiểm tra thực tế chi phí $O(N^2)$ của bước tính mật độ lân cận $\delta_i^*$ và các độ đo khoảng cách cặp.
+
+    \item \textbf{ECOLI ($N=336, d=7, C=8$, lệch lớp $71{,}5\times$) \cite{uci_ecoli}:}
+    Kiểm định kịch bản khắc nghiệt nhất về \textbf{số cụm lớn ($C=8$) kèm mất cân bằng mật độ cực đoan}: lớp lớn nhất (\texttt{cp}) có 143 mẫu trong khi hai lớp nhỏ nhất (\texttt{imL}, \texttt{imS}) chỉ có 2 mẫu mỗi lớp. Khi mật độ giữa các cụm chênh lệch quá lớn, thuật toán dùng một hệ số $m$ cố định dễ bị cụm lớn lấn át ranh giới cụm nhỏ, giúp bộc lộ rõ vai trò điều tiết độ mờ theo mật độ của MC-FCM.
+
+    \item \textbf{HEART Disease Cleveland ($N=303, d=13, C=2$) \cite{uci_heart}:}
+    Kiểm định trên \textbf{dữ liệu lâm sàng nhiều nhiễu, pha trộn biến liên tục--rời rạc và có giá trị khuyết thiếu}. Bản gốc chứa 6 ô khuyết ký hiệu \texttt{?} tại các cột \texttt{ca} và \texttt{thal}, đồng thời ranh giới giữa hai lớp bệnh tim chồng lấn cao, cho phép kiểm chứng đồng thời quy trình tiền xử lý dữ liệu khuyết và độ bền vững của thuật toán phân cụm.
+
+    \item \textbf{RUSPINI ($N=75, d=2, C=4$) \cite{ruspini1970,rdatasets_ruspini} --- Lý do bổ sung bộ dữ liệu 2D kinh điển:}
+    Khác với 5 bộ UCI đều có $d \ge 4$, việc bổ sung bộ dữ liệu Ruspini đáp ứng \textbf{3 yêu cầu kỹ thuật và khoa học quan trọng}:
+    \begin{itemize}
+        \item \emph{Trực quan hóa 2D nguyên bản không méo chiếu:} Mọi bộ dữ liệu có $d \ge 4$ khi hiển thị lên biểu đồ 2D đều phải qua phép chiếu PCA làm mất một phần phương sai. Ruspini có đúng 2 chiều gốc $(x, y)$, cho phép quan sát trực tiếp 100\% hình học thực của vùng bao cụm, ranh giới mờ và vị trí tâm $V_k$.
+        \item \emph{Cấu trúc cụm chuẩn mực có điểm cầu nối:} Ruspini gồm 4 cụm tự nhiên (20, 23, 17, 15 điểm) kèm \textbf{3 điểm cầu nối ở vùng ranh giới} $(74,96)$, $(78,94)$, $(85,96)$, là bài toán kinh điển để kiểm tra khả năng các độ đo nội tại phân biệt phân hoạch tự nhiên ($k^*=4$) với các phân hoạch sai lệch ($k=3$ gộp cụm hoặc $k=5$ tách riêng điểm cầu nối) \cite{vendramin2010validity}.
+        \item \emph{Phép kiểm định chuẩn (\textit{sanity check}) cho cả hệ thống:} Với cấu trúc 4 cụm tách biệt rõ trên mặt phẳng, cài đặt chính xác phải đạt $\text{RI} = 1{,}0, \text{MA} = 1{,}0$ và toàn bộ các độ đo nội tại phải đồng thuận cực trị tại đúng $k^* = 4$.
+    \end{itemize}
 \end{enumerate}
 
-% TODO [NGƯỜI 2]: Có thể chèn sơ đồ luồng xử lý của parse_csv_text và ví dụ tệp sample_data.csv
+% ==============================================================================
+\section{Bộ phân tích và làm sạch tệp dữ liệu đầu vào (\texttt{parse\_csv\_text})}
+\label{sec:m2-parser}
 
-\section{Cài đặt 5 độ đo hiệu năng phân cụm (\texttt{metrics.py})}
-Toàn bộ 5 độ đo được tính đồng thời thông qua hàm \texttt{evaluate\_clustering(X, pred\_labels, true\_labels)} (riêng RI và MA chỉ trả về giá trị số khi dữ liệu có nhãn gốc). Chi tiết cài đặt như sau:
+Trong thực tế triển khai, tệp dữ liệu người dùng tải lên có cấu trúc rất đa dạng (tệp xuất từ Excel chứa ký tự BOM, tệp thô có cột mã định danh chuỗi hoặc ô khuyết \texttt{?}). Hàm \texttt{parse\_csv\_text} trong \texttt{datasets.py} xử lý theo quy trình 6 bước an toàn (Hình~\ref{fig:m2-csv-flow}):
 
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=0.42cm,
+    csvstep/.style={rectangle, rounded corners=3pt, draw=primaryblue!80, thick, fill=blue!4, text width=12.2cm, align=left, font=\footnotesize, inner sep=5pt},
+    arr/.style={-{Stealth[length=2mm]}, thick}
+]
+    \node[csvstep] (s1) {\textbf{Bước 1 --- Tiền làm sạch văn bản:} Loại bỏ UTF-8 BOM (\texttt{\textbackslash ufeff}) từ Excel, bỏ dòng trống và dòng chú thích bắt đầu bằng \texttt{\#} hoặc \texttt{\%}.};
+    \node[csvstep, below=of s1] (s2) {\textbf{Bước 2 --- Nhận diện dấu phân cách \& tiêu đề:} Kiểm tra tính ổn định số cột trên 15 dòng đầu cho \texttt{,}, \texttt{;}, \texttt{\textbackslash t} hoặc khoảng trắng; so sánh mật độ giá trị số giữa dòng 0 và dòng 1 để nhận diện dòng tiêu đề.};
+    \node[csvstep, below=of s2] (s3) {\textbf{Bước 3 --- Tự tách cột nhãn lớp:} Ưu tiên kiểm tra tên cột thuộc nhóm từ khóa (\texttt{label}, \texttt{class}, \texttt{target}...) có bảo vệ cặp tọa độ 2D \texttt{(x, y)} và giới hạn số giá trị rời rạc; nếu không khớp tên thì kiểm tra cột cuối/đầu dạng chuỗi phân loại. Hỗ trợ \texttt{label\_column=-1} để ép không nhãn.};
+    \node[csvstep, below=of s3] (s4) {\textbf{Bước 4 --- Loại bỏ cột định danh (ID/STT):} Tự động lọc các cột số thứ tự tăng dần (\texttt{stt}, \texttt{id}, \texttt{rownames}) hoặc cột mã chuỗi duy nhất trên từng mẫu (như \texttt{AAT\_ECOLI} ở cột 0 của ECOLI) để không làm sai lệch khoảng cách Euclid.};
+    \node[csvstep, below=of s4] (s5) {\textbf{Bước 5 --- Xử lý dữ liệu khuyết \& giá trị vô hạn:} Nhận diện các ký hiệu \texttt{?}, \texttt{NA}, \texttt{NaN}, \texttt{null}, ô trống hoặc \texttt{Inf} và điền thay thế bằng \textbf{trung vị (\textit{median})} của cột thuộc tính tương ứng (bền vững trước ngoại lai hơn trung bình cộng).};
+    \node[csvstep, below=of s5] (s6) {\textbf{Bước 6 --- Đóng gói đầu ra chuẩn:} Mã hóa nhãn chữ sang số nguyên $0, \dots, K-1$, trả về ma trận đặc trưng hữu hạn $X \in \mathbb{R}^{N \times d}$ kèm thống kê \texttt{imputed\_count}, \texttt{excluded\_columns} và \texttt{dropped\_rows}.};
+
+    \draw[arr] (s1) -- (s2);
+    \draw[arr] (s2) -- (s3);
+    \draw[arr] (s3) -- (s4);
+    \draw[arr] (s4) -- (s5);
+    \draw[arr] (s5) -- (s6);
+\end{tikzpicture}
+\caption{Quy trình 6 bước đọc và làm sạch dữ liệu đầu vào của hàm \texttt{parse\_csv\_text}}
+\label{fig:m2-csv-flow}
+\end{figure}
+
+% ==============================================================================
+\section{Cơ sở lựa chọn 5 độ đo hiệu năng và thiết kế cài đặt (\texttt{metrics/})}
+\label{sec:m2-metrics}
+
+\subsection{Vì sao bài toán lựa chọn bộ 5 độ đo (DB, ASWC, PBM, RI, MA)?}
+Đánh giá chất lượng phân cụm không thể dựa vào một chỉ số đơn lẻ vì mỗi tiêu chí chỉ phản ánh một khía cạnh hình học hoặc thống kê nhất định. Hệ thống lựa chọn đúng bộ 5 độ đo gồm \textbf{3 độ đo nội tại (DB, ASWC, PBM)} và \textbf{2 độ đo ngoại tại (RI, MA)} thay vì các độ đo khác dựa trên ba lý do cốt lõi của chính bài toán:
+
+\begin{enumerate}
+    \item \textbf{Cân bằng giữa bối cảnh không nhãn (Nội tại) và có nhãn (Ngoại tại):}
+    Khi người dùng tải lên dữ liệu thực tế \emph{không có nhãn gốc}, chất lượng phân cụm chỉ có thể đánh giá qua cấu trúc hình học (độ nén nội cụm và độ tách biệt liên cụm) bằng nhóm độ đo nội tại. Tuy nhiên, một phân hoạch gọn về hình học chưa chắc khớp với phân lớp ngữ nghĩa thật (đặc biệt khi thuộc tính lệch thang đo hoặc các lớp chồng lấn), do đó trên dữ liệu có nhãn cần nhóm độ đo ngoại tại để đo trực tiếp mức độ trùng khớp với chân lý gốc.
+
+    \item \textbf{Phủ kín 3 cấp độ hình học và khắc phục hạn chế của các độ đo nội tại thay thế:}
+    Trong số hàng chục tiêu chí đánh giá tương đối đã được khảo sát trong tài liệu chuyên ngành \cite{vendramin2010validity}, nhiều chỉ số phổ biến bộc lộ hạn chế rõ rệt đối với bài toán phân cụm mờ có nhiễu và cụm mất cân bằng:
+    \begin{itemize}
+        \item Các chỉ số bậc cao như \textit{Gamma}, \textit{G(+)} hay \textit{Tau} có độ phức tạp tới $O(N^4 / C)$, không khả thi cho tương tác thời gian thực ngay cả ở quy mô vài trăm mẫu.
+        \item Chỉ số \textit{Dunn} dựa trên khoảng cách cực tiểu liên cụm và đường kính cực đại nội cụm nên cực kỳ nhạy với chỉ một điểm nhiễu hoặc điểm cầu nối.
+        \item Chỉ số \textit{Calinski--Harabasz} (VRC) có xu hướng thiên vị các cụm hình cầu kích thước đồng đều, kém ổn định hơn khi các cụm chênh lệch mật độ mạnh.
+    \end{itemize}
+    Ngược lại, bộ ba \textbf{(ASWC, PBM, DB)} bổ trợ chặt chẽ cho nhau ở 3 cấp độ với chi phí hợp lý:
+    \begin{itemize}
+        \item \textbf{ASWC ($\uparrow$, cấp độ từng phần tử) \cite{vendramin2010validity}:} Tính tỷ số $b_{k,i}/(a_{k,i}+\varepsilon)$ trên từng điểm dữ liệu, nhờ đó nắm bắt nhạy bén sự thay đổi gán cụm tại vùng ranh giới mờ và giữ độ tương quan ổn định nhất ($0{,}837$) trên đa dạng số chiều $d$ và số cụm $C$.
+        \item \textbf{PBM ($\uparrow$, cấp độ toàn cục) \cite{pakhira2004pbm}:} Cân đối tổng độ phân tán toàn cục trên nội cụm ($E_1/E_C$) với khoảng cách tách tâm tối đa ($D_C$) ở chi phí thấp $O(d(N + C^2))$, đạt tỷ lệ phát hiện đúng số cụm rất cao ($92{,}59\%$ trong khảo sát so sánh \cite{vendramin2010validity}).
+        \item \textbf{DB ($\downarrow$, cấp độ trường hợp xấu nhất) \cite{davies1979db}:} Sử dụng toán tử $\max_{k \ne j} (\bar{d}_j + \bar{d}_k)/d_{j,k}$ cho từng cụm với độ phức tạp $O(d(N + C^2))$, đóng vai trò ``bộ cảnh báo'' nhạy khi tồn tại dù chỉ một cặp cụm bị dính hoặc chồng lấn nặng --- điều mà các chỉ số lấy trung bình dễ làm mờ đi.
+    \end{itemize}
+
+    \item \textbf{Bổ trợ giữa đánh giá theo cặp (RI) và đánh giá trực tiếp theo mẫu (MA):}
+    \begin{itemize}
+        \item \textbf{RI ($\uparrow$) \cite{rand1971ri}:} Đo tỷ lệ đồng thuận trên mọi cặp phần tử $(f_{11}, f_{00})$, hoàn toàn bất biến với thứ tự đánh số cụm và vẫn áp dụng được ngay cả khi số cụm dự đoán $C$ khác số lớp thật $k^*$.
+        \item \textbf{MA ($\uparrow$):} Khi số cụm $C$ lớn (như ECOLI với $C=8$), số cặp khác lớp--khác cụm $f_{00}$ chiếm tỷ trọng áp đảo làm giá trị RI bị nâng cao giả tạo \cite{vendramin2010validity}. MA khắc phục trực tiếp nhược điểm này bằng cách giải bài toán ghép cặp tối ưu 1-1 Hungarian \cite{kuhn1955hungarian} để tính tỷ lệ phần trăm mẫu được phân đúng lớp một cách trực quan và công bằng \cite{khang2020mcfcm}.
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Thiết kế tách riêng 5 tệp độ đo và căn chỉnh nhãn}
+Nhằm bảo đảm tính mô-đun hóa, dễ kiểm chứng và dễ mở rộng, mỗi độ đo cốt lõi được cài đặt thành một tệp Python độc lập trong gói \texttt{modules/module2\_data\_eval/metrics/}:
 \begin{itemize}
-    \item \textbf{Davies--Bouldin (\texttt{davies\_bouldin\_index}, $\downarrow$):} Tính độ phân tán trung bình $\bar{d}_j$ của từng cụm tới tâm cụm $\mu_j$, lấy tỷ lệ xấu nhất $\max_{k \ne j} (\bar{d}_j + \bar{d}_k)/\|\mu_j - \mu_k\|_2$ và lấy trung bình trên $C$ cụm. Trả về \texttt{None} nếu số cụm nhỏ hơn 2 hoặc hai tâm cụm trùng nhau.
-    \item \textbf{Alternative Silhouette Width Criterion (\texttt{alternative\_silhouette\_width\_criterion}, $\uparrow$):} Tính ma trận khoảng cách cặp, xác định khoảng cách nội cụm trung bình $a_i$ và khoảng cách liên cụm nhỏ nhất $b_i$, sau đó tính trung bình $b_i / (a_i + \varepsilon)$ với $\varepsilon = 10^{-6}$ (khuyến nghị của Vendramin et al. \cite{vendramin2010validity}).
-    \item \textbf{PBM Index (\texttt{pbm\_index}, $\uparrow$):} Tính tổng khoảng cách tới tâm toàn cục $E_1$, tổng khoảng cách nội cụm $E_C$ và khoảng cách lớn nhất giữa hai tâm cụm $D_C$, trả về $\bigl(\frac{1}{C} \cdot \frac{E_1}{E_C} \cdot D_C\bigr)^2$.
-    \item \textbf{Rand Index (\texttt{rand\_index}, $\uparrow$):} Duyệt nửa trên ma trận cặp phần tử (\texttt{np.triu\_indices}) để đếm số cặp cùng nhóm ở cả hai phân hoạch ($f_{11}$) và khác nhóm ở cả hai phân hoạch ($f_{00}$), chia cho tổng số cặp $\binom{N}{2}$.
-    \item \textbf{Mean Accuracy (\texttt{mean\_accuracy}, $\uparrow$):} Lập ma trận đồng xuất hiện kích thước $(\text{số lớp thật} \times \text{số cụm dự đoán})$ và giải bài toán gán tối ưu bằng thuật toán Hungarian \cite{kuhn1955hungarian} thông qua \texttt{scipy.optimize.linear\_sum\_assignment}.
+    \item \texttt{db.py} (\texttt{davies\_bouldin\_index}): tính tâm cụm $\bar{X}_j$, bán kính trung bình $\bar{d}_j$, tỷ lệ xấu nhất $D_j$ và lấy trung bình; trả về \texttt{None} nếu số cụm $< 2$ hoặc hai tâm trùng nhau.
+    \item \texttt{aswc.py} (\texttt{alternative\_silhouette\_width\_criterion}): tính ma trận khoảng cách cặp bằng \texttt{scipy.spatial.distance.cdist}, tính $a_{k,i}$ (bằng $0$ nếu cụm đơn lẻ) và $b_{k,i}$, sau đó lấy trung bình $b_{k,i}/(a_{k,i} + 10^{-6})$.
+    \item \texttt{pbm.py} (\texttt{pbm\_index}): tính lần lượt $E_1$, $E_C$, $D_C$ và trả về $(\frac{1}{C}\cdot\frac{E_1}{E_C}\cdot D_C)^2$.
+    \item \texttt{ri.py} (\texttt{rand\_index}): tính $f_{11}$ và $f_{00}$ thông qua bảng tiếp liên (\textit{contingency table}) bằng công thức tổ hợp $\binom{k}{2} = k(k-1)/2$, giảm bộ nhớ từ $O(N^2)$ xuống $O(C \cdot k^*)$ và thời gian xuống $O(N + C \cdot k^*)$.
+    \item \texttt{ma.py} (\texttt{mean\_accuracy}): lập bảng đếm giao giữa lớp thật và cụm dự đoán rồi gọi \texttt{scipy.optimize.linear\_sum\_assignment(-bang)} giải bài toán gán tối ưu Hungarian \cite{kuhn1955hungarian}.
 \end{itemize}
 
-\section{Căn chỉnh nhãn để so sánh hai phân hoạch}
-Do chỉ số nhãn cụm giữa FCM và MC-FCM có thể bị hoán vị (ví dụ cụm $0$ của FCM tương ứng cụm $2$ của MC-FCM), hàm \texttt{align\_and\_compare\_labels} xây dựng ma trận giao giữa hai phân hoạch và sử dụng thuật toán Hungarian để ánh xạ tối ưu nhãn của phân hoạch thứ hai theo phân hoạch tham chiếu. Nhờ vậy, hệ thống xác định chính xác danh sách chỉ số (\texttt{changed\_indices}), số lượng (\texttt{changed\_count}) và tỷ lệ điểm thực sự đổi cụm (\texttt{changed\_ratio}) để Module 3 đánh dấu trực quan trên biểu đồ.
+Đoạn mã~\ref{lst:m2-db-ma} minh họa cài đặt tường minh, bám sát công thức toán học của \texttt{db.py} và \texttt{ma.py}.
 
-\begin{todobox}[Đề xuất bổ sung phân tích]
-Bạn có thể bổ sung thêm: (a) nhận xét về độ nhạy của từng độ đo nội tại (DB, ASWC, PBM) khi dữ liệu chưa chuẩn hóa so với đã chuẩn hóa; (b) trích đoạn mã nguồn tiêu biểu của \texttt{metrics.py}; (c) sơ đồ minh họa ma trận nhầm lẫn khi khớp nhãn Hungarian.
-\end{todobox}
+\begin{lstlisting}[caption={Cài đặt chỉ số Davies--Bouldin (\texttt{metrics/db.py}) và Mean Accuracy (\texttt{metrics/ma.py})}, label={lst:m2-db-ma}]
+# --- Trong modules/module2_data_eval/metrics/db.py ---
+def davies_bouldin_index(X, labels):
+    X, labels = np.asarray(X, dtype=float), np.asarray(labels)
+    cac_cum = np.unique(labels)
+    so_cum = len(cac_cum)
+    if so_cum < 2:
+        return None
+    tam_cum, d_bar = [], []
+    for cum in cac_cum:
+        diem = X[labels == cum]
+        tam = np.mean(diem, axis=0)
+        tam_cum.append(tam)
+        d_bar.append(np.mean(np.linalg.norm(diem - tam, axis=1)))
+    danh_sach_Dj = []
+    for j in range(so_cum):
+        max_ty_le = 0.0
+        for k in range(so_cum):
+            if j == k:
+                continue
+            kc = np.linalg.norm(tam_cum[j] - tam_cum[k])
+            if kc <= 1e-12:
+                return None
+            max_ty_le = max(max_ty_le, (d_bar[j] + d_bar[k]) / kc)
+        danh_sach_Dj.append(max_ty_le)
+    return float(np.mean(danh_sach_Dj))
+
+# --- Trong modules/module2_data_eval/metrics/ma.py ---
+def mean_accuracy(true_labels, pred_labels):
+    true_labels, pred_labels = np.asarray(true_labels), np.asarray(pred_labels)
+    if len(true_labels) == 0:
+        return None
+    lop_that, cum_dd = np.unique(true_labels), np.unique(pred_labels)
+    bang = np.zeros((len(lop_that), len(cum_dd)), dtype=int)
+    for i, lop in enumerate(lop_that):
+        for j, cum in enumerate(cum_dd):
+            bang[i, j] = np.sum((true_labels == lop) & (pred_labels == cum))
+    hang, cot = linear_sum_assignment(-bang)
+    return float(bang[hang, cot].sum() / len(true_labels))
+\end{lstlisting}
+
+Bên cạnh 5 tệp độ đo chính, tệp \texttt{metrics/extended.py} cung cấp thêm:
+\begin{itemize}
+    \item \textbf{Hàm căn chỉnh nhãn \texttt{align\_and\_compare\_labels}:} Dùng thuật toán Hungarian ánh xạ nhãn cụm của MC-FCM về cùng quy ước với FCM (xử lý an toàn cả khi có cụm rỗng), trả về \texttt{changed\_indices}, \texttt{changed\_count}, \texttt{changed\_ratio} và bảng ánh xạ màu \texttt{mcfcm\_to\_fcm\_map} để Module 3 đồng bộ màu cụm và đánh dấu chính xác các điểm đổi cụm.
+    \item \textbf{Các chỉ số bổ trợ và bầu chọn $k^*$:} Silhouette gốc (\texttt{SWC} $\in [-1, 1]$), Calinski--Harabasz (\texttt{VRC}), Adjusted Rand Index (\texttt{ARI}), Jaccard (\texttt{Jaccard}), hai chỉ số mờ trên ma trận $U$ là Partition Coefficient (\texttt{PC}) và Partition Entropy (\texttt{PE}) \cite{bezdek1984fcm}, cùng hàm \texttt{rank\_candidate\_partitions} phục vụ kiểm định số cụm tối ưu $k^*$.
+\end{itemize}

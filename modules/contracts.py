@@ -16,14 +16,14 @@ import numpy as np
 
 
 class ClusteringResult(TypedDict):
-    """Đầu ra chuẩn của Module 1 (run_fcm / run_mcfcm)."""
-    algorithm: str                    # "FCM" hoặc "MC-FCM"
+    """Đầu ra chuẩn của Module 1 (run_fcm / run_mcfcm / run_fcmt2i)."""
+    algorithm: str                    # "FCM", "MC-FCM" hoặc "FCMT2I"
     centroids: np.ndarray             # shape (C, d)
     initial_centroids: np.ndarray     # shape (C, d)
     membership: np.ndarray            # shape (N, C), tổng mỗi hàng = 1
     labels: np.ndarray                # shape (N,), giá trị 0..C-1
     m_values: np.ndarray              # shape (N,), m_i > 1
-    delta_star: Optional[np.ndarray]  # shape (N,) cho MC-FCM, None cho FCM
+    delta_star: Optional[np.ndarray]  # shape (N,) cho MC-FCM (None nếu custom_m/FCM/FCMT2I)
     iterations: int
     converged: bool
     objective_history: List[float]

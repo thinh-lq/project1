@@ -5,20 +5,48 @@
 \chapter{Module 3: Giao diện Web và tích hợp hệ thống}
 \label{chap:module3}
 
-\begin{todobox}[Hoàn thiện nội dung Chương 5]
-Khung chương này đã được dựng chính xác theo mã nguồn \texttt{modules/module3\_web\_ui/} và \texttt{run.py}. Bạn hãy bổ sung: (1) ảnh chụp màn hình thực tế của giao diện web vào \texttt{figures/module3/}; (2) sơ đồ Use Case / Sequence Diagram mô tả tương tác người dùng -- API; (3) giải thích chi tiết phần vẽ biểu đồ trên HTML5 Canvas trong \texttt{app.js}.
-\end{todobox}
-
 \section{Vai trò và kiến trúc của Module 3}
-Module 3 (\texttt{modules/module3\_web\_ui/} và tệp khởi chạy \texttt{run.py}) đóng vai trò tích hợp hai module lõi (Module 1 và Module 2) thành một ứng dụng web cục bộ hoàn chỉnh mang tên \textbf{MC-FCM Studio}. Ưu điểm của kiến trúc này là gọn nhẹ:
+\label{sec:m3-arch}
+
+Module 3 (\texttt{modules/module3\_web\_ui/} cùng tệp khởi chạy \texttt{run.py}) đóng vai trò tầng trình diễn và tích hợp toàn hệ thống, kết nối lõi thuật toán phân cụm ở Module 1 (Chương~\ref{chap:module1}) với tầng dữ liệu và đánh giá hiệu năng ở Module 2 (Chương~\ref{chap:module2}) thành một ứng dụng web cục bộ hoàn chỉnh mang tên \textbf{MC-FCM Studio}. Thay vì sử dụng các khung ứng dụng nặng hoặc giao diện desktop kém linh hoạt, Module 3 được thiết kế theo mô hình \textbf{Client--Server gọn nhẹ} với bốn ưu điểm chính:
+
 \begin{itemize}
-    \item \textbf{Backend:} Dùng \texttt{ThreadingHTTPServer} có sẵn trong thư viện chuẩn Python (không cần cài đặt Flask/FastAPI hay cơ sở dữ liệu ngoài), mặc định lắng nghe tại \url{http://127.0.0.1:8050}.
-    \item \textbf{Frontend:} Sử dụng HTML5, CSS3 và JavaScript thuần (\texttt{index.html}, \texttt{styles.css}, \texttt{app.js}), vẽ biểu đồ trực tiếp bằng HTML5 Canvas nên chạy mượt và không phụ thuộc CDN bên ngoài.
-    \item \textbf{Tự động mở trình duyệt:} Điểm vào \texttt{run.py} hỗ trợ các cờ dòng lệnh \texttt{--host}, \texttt{--port} và \texttt{--no-browser}.
+    \item \textbf{Backend thuần Python không phụ thuộc framework ngoài:} Tệp \texttt{server.py} xây dựng máy chủ HTTP đa luồng dựa trên \texttt{ThreadingHTTPServer} và \texttt{BaseHTTPRequestHandler} có sẵn trong thư viện chuẩn Python, mặc định lắng nghe tại \url{http://127.0.0.1:8050}. Việc dùng máy chủ đa luồng cho phép phục vụ đồng thời các tệp tĩnh và nhiều yêu cầu tính toán API mà không gây nghẽn giao diện.
+    \item \textbf{Frontend chuẩn Web (HTML5/CSS3/JS thuần):} Thư mục \texttt{static/} gồm \texttt{index.html}, \texttt{styles.css} và \texttt{app.js}, không phụ thuộc thư viện CDN bên ngoài nên vận hành ổn định hoàn toàn ngoại tuyến. Toàn bộ 6 biểu đồ tương tác được vẽ trực tiếp trên \textbf{HTML5 Canvas 2D}.
+    \item \textbf{Tách biệt tầng xử lý qua hợp đồng dữ liệu:} Module 3 chỉ giao tiếp với Module 1 và Module 2 thông qua các hàm công khai đã chuẩn hóa trong \texttt{modules/contracts.py}, không can thiệp vào công thức toán học nội bộ của thuật toán hay độ đo.
+    \item \textbf{Khởi chạy một lệnh:} Điểm vào \texttt{run.py} hỗ trợ các tham số dòng lệnh \texttt{--host}, \texttt{--port} và \texttt{--no-browser}; mặc định tự động mở trình duyệt sau $0{,}8\text{ giây}$ khởi động máy chủ.
 \end{itemize}
 
-\section{Thiết kế REST API (\texttt{server.py})}
-Các điểm cuối API được liệt kê tại Bảng~\ref{tab:m3-api}. Khi nhận yêu cầu \texttt{POST /api/cluster}, máy chủ chuẩn hóa dữ liệu (Module 1), khởi tạo \emph{một} tập tâm cụm ban đầu $V^{(0)}$ dùng chung cho cả FCM và MC-FCM nhằm bảo đảm so sánh công bằng, chạy thuật toán, chiếu PCA 2D, đánh giá 5 độ đo và căn chỉnh nhãn (Module 2).
+Cấu trúc mã nguồn của Module 3 gồm: \texttt{run.py} (điểm vào), \texttt{server.py} (REST API và máy chủ tệp tĩnh), \texttt{static/index.html} (bố cục giao diện), \texttt{static/styles.css} (hệ thống kiểu dáng đáp ứng), \texttt{static/app.js} (quản lý trạng thái, gọi API và vẽ biểu đồ Canvas), và \texttt{test\_module3.py} (kiểm thử HTTP tự động). Kiến trúc tổng thể được minh họa tại Hình~\ref{fig:m3-arch}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=0.6cm and 1.1cm,
+    layer/.style={rectangle, rounded corners=4pt, draw=primaryblue!85, thick, fill=blue!4, text width=4.4cm, align=center, font=\footnotesize, minimum height=1.05cm},
+    core/.style={rectangle, rounded corners=4pt, draw=accentgreen!85, thick, fill=green!5, text width=4.4cm, align=center, font=\footnotesize, minimum height=0.95cm},
+    user/.style={rectangle, rounded corners=10pt, draw=hustred!85, thick, fill=red!4, text width=4.4cm, align=center, font=\footnotesize\bfseries, minimum height=0.85cm},
+    arr/.style={-{Stealth[length=2.2mm]}, thick}
+]
+    \node[user] (browser) {Trình duyệt người dùng\\(\texttt{index.html}, \texttt{styles.css}, \texttt{app.js})};
+    \node[layer, below=0.85cm of browser] (server) {\textbf{Module 3 --- \texttt{server.py}}\\\texttt{ThreadingHTTPServer} (Port 8050)\\Phục vụ tệp tĩnh \& REST API JSON};
+    \node[core, below left=0.95cm and -0.4cm of server] (m1) {\textbf{Module 1 --- Thuật toán}\\Chuẩn hóa, khởi tạo $V^{(0)}$,\\FCM, MC-FCM, tính $m_i$, PCA 2D};
+    \node[core, below right=0.95cm and -0.4cm of server] (m2) {\textbf{Module 2 --- Dữ liệu \& Đánh giá}\\6 bộ chuẩn, \texttt{parse\_csv\_text},\\5 độ đo, khớp nhãn Hungarian};
+
+    \draw[arr] ([xshift=-0.5cm]browser.south) -- node[left, font=\scriptsize] {HTTP GET/POST (JSON)} ([xshift=-0.5cm]server.north);
+    \draw[arr] ([xshift=0.5cm]server.north) -- node[right, font=\scriptsize] {HTML/CSS/JS \& Kết quả} ([xshift=0.5cm]browser.south);
+    \draw[arr] (server.south west) -- (m1.north);
+    \draw[arr] (server.south east) -- (m2.north);
+\end{tikzpicture}
+\caption{Kiến trúc Client--Server và luồng tích hợp của Module 3 với Module 1, Module 2}
+\label{fig:m3-arch}
+\end{figure}
+
+% ==============================================================================
+\section{Thiết kế REST API và cơ chế điều phối (\texttt{server.py})}
+\label{sec:m3-api}
+
+Lớp \texttt{MCFCMRequestHandler} xử lý hai nhóm yêu cầu: (i) phục vụ tài nguyên tĩnh từ thư mục \texttt{STATIC\_DIR} kèm kiểm tra đường dẫn chuẩn hóa \texttt{file\_path.resolve()} nhằm ngăn chặn tấn công duyệt thư mục (\textit{Path Traversal}), và (ii) cung cấp 6 điểm cuối REST API trao đổi dữ liệu dạng JSON UTF-8 với tiêu đề \texttt{Cache-Control: no-store}. Danh sách đầy đủ các điểm cuối được trình bày tại Bảng~\ref{tab:m3-api}.
 
 \begin{table}[H]
 \centering
@@ -26,50 +54,104 @@ Các điểm cuối API được liệt kê tại Bảng~\ref{tab:m3-api}. Khi n
 \setlength{\tabcolsep}{4pt}
 \caption{Danh sách REST API trong \texttt{modules/module3\_web\_ui/server.py}}
 \label{tab:m3-api}
-\begin{tabular}{C{1.5cm} L{3.6cm} L{4.5cm} L{4.3cm}}
+\begin{tabular}{C{1.4cm} L{3.6cm} L{4.7cm} L{4.2cm}}
 \toprule
 \textbf{Method} & \textbf{Endpoint} & \textbf{Chức năng} & \textbf{Module được gọi} \\
 \midrule
-\texttt{GET} & \texttt{/} (tệp tĩnh) & Phục vụ giao diện HTML/CSS/JS & Nội bộ Module 3 \\
-\texttt{GET} & \texttt{/api/health} & Kiểm tra trạng thái máy chủ & Nội bộ Module 3 \\
-\texttt{GET} & \texttt{/api/datasets} & Liệt kê 6 bộ dữ liệu chuẩn & Module 2\newline\footnotesize\texttt{list\_builtin\_datasets} \\
-\texttt{GET} & \texttt{/api/datasets/\{id\}} & Tải dữ liệu và tham số gợi ý của bộ mẫu & Module 2\newline\footnotesize\texttt{load\_builtin\_dataset} \\
-\texttt{POST} & \texttt{/api/parse-csv} & Phân tích nội dung tệp CSV/TXT/TSV tải lên & Module 2\newline\footnotesize\texttt{parse\_csv\_text} \\
-\texttt{POST} & \texttt{/api/cluster} & Chạy FCM, MC-FCM hoặc so sánh cả hai, trả về tọa độ 2D, $U$, $m_i$, độ đo & Module 1 \& Module 2 \\
+\texttt{GET} & \texttt{/} (tệp tĩnh) & Phục vụ giao diện HTML/CSS/JS có bảo vệ đường dẫn & Nội bộ Module 3 \\
+\texttt{GET} & \texttt{/api/health} & Kiểm tra trạng thái hoạt động của máy chủ & Nội bộ Module 3 \\
+\texttt{GET} & \texttt{/api/datasets} & Liệt kê siêu dữ liệu 6 bộ dữ liệu chuẩn quốc tế & Module 2\newline\footnotesize\texttt{list\_builtin\_datasets} \\
+\texttt{GET} & \texttt{/api/datasets/\{id\}} & Tải ma trận $X$, nhãn $y$, tên cột và tham số gợi ý & Module 2\newline\footnotesize\texttt{load\_builtin\_dataset} \\
+\texttt{POST} & \texttt{/api/parse-csv} & Phân tích và làm sạch tệp CSV/TXT/TSV tải lên & Module 2\newline\footnotesize\texttt{parse\_csv\_text} \\
+\texttt{POST} & \texttt{/api/cluster} & Chạy FCM, MC-FCM hoặc so sánh cả hai trên cùng $V^{(0)}$, chiếu PCA 2D, tính 5 độ đo và căn chỉnh nhãn & Module 1 \& Module 2 \\
 \texttt{POST} & \texttt{/api/preview-m} & Tính nhanh phân bố $\delta_i^* \to m_i$ khi đổi $m_L, m_U, \alpha$ & Module 1\newline\footnotesize\texttt{compute\_fuzzification\_...} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\section{Thiết kế giao diện và các chức năng tương tác}
-Giao diện được bố cục hai cột: thanh điều khiển bên trái (nhập dữ liệu và cấu hình thuật toán) và vùng làm việc chính bên phải (hiển thị độ đo, biểu đồ trực quan hóa và bảng chi tiết ma trận độ thuộc $U$).
-
-\subsection{Nhập liệu đa nguồn}
-\begin{itemize}
-    \item \textbf{Dữ liệu mẫu:} Chọn nhanh 6 bộ dữ liệu chuẩn có sẵn (5 bộ UCI và RUSPINI 2D) kèm nút \textit{``Áp dụng tham số khuyến nghị''}.
-    \item \textbf{Tải tệp lên:} Khu vực kéo--thả hỗ trợ \texttt{.csv}, \texttt{.txt}, \texttt{.tsv}, \texttt{.data}; tùy chọn bật/tắt dòng tiêu đề và chọn cột nhãn tự động hoặc không có nhãn.
-    \item \textbf{Nhập thủ công:} Nhập trực tiếp tọa độ trong bảng hoặc click trực tiếp lên biểu đồ 2D để thêm điểm dữ liệu mới và quan sát tức thời ảnh hưởng của nhiễu/điểm biên.
-\end{itemize}
-
-\subsection{Cấu hình linh hoạt và trực quan hóa}
-\begin{itemize}
-    \item \textbf{3 chế độ chạy:} So sánh trực tiếp \textbf{FCM vs MC-FCM} (cùng $V^{(0)}$), chạy riêng \textbf{MC-FCM (đa $m_i$)} hoặc \textbf{FCM chuẩn (1 $m$ cố định)}.
-    \item \textbf{Cấu hình nâng cao:} Điều chỉnh $\varepsilon$, số vòng lặp tối đa, phương pháp khởi tạo tâm cụm (\texttt{kmeans++}, \texttt{random\_samples}, \texttt{random\_uniform}), \texttt{seed} và chuẩn hóa (\texttt{none}, \texttt{minmax}, \texttt{zscore}).
-    \item \textbf{3 tab trực quan hóa:}
-    \begin{enumerate}
-        \item \textit{Biểu đồ phân cụm:} Hiển thị song song FCM và MC-FCM (tự động chiếu PCA nếu $d > 2$), tùy chọn biểu diễn kích thước điểm theo $m_i$ và đánh dấu các điểm đổi cụm;
-        \item \textit{Phân bố $m_i$ \& Hình 1:} Vẽ đồ thị ánh xạ mật độ $\delta_i^* \to m_i$ (Công thức~\ref{eq:mcfcm-mi}) và đường cong độ thuộc $U$ theo $m$ cho trường hợp $C=2$ (Hình 1 bài báo \cite{khang2020mcfcm});
-        \item \textit{Hội tụ $J(U, V)$:} Vẽ biểu đồ hàm mục tiêu $J(U, V)$ và độ dịch chuyển tâm cụm $\|V^{(l)} - V^{(l+1)}\|$ theo thang $\log_{10}$.
-    \end{enumerate}
-    \item \textbf{Bảng chi tiết và xuất kết quả:} Hiển thị ma trận độ thuộc $U$, bộ lọc theo cụm hoặc chỉ xem điểm đổi cụm, hỗ trợ \textbf{tùy chỉnh $m_i$ thủ công từng phần tử} rồi chạy lại, kèm nút \textbf{Xuất CSV kết quả} và hộp thoại tóm tắt công thức bài báo.
-\end{itemize}
+\subsection{Đảm bảo so sánh công bằng và nhất quán nhãn trong \texttt{POST /api/cluster}}
+Hàm \texttt{handle\_cluster\_request} là trung tâm điều phối của hệ thống. Để kết quả đối chiếu giữa FCM chuẩn và MC-FCM có giá trị khoa học, quy trình xử lý tuân thủ bốn nguyên tắc (minh họa ở Hình~\ref{fig:m3-sequence}):
+\begin{enumerate}
+    \item \textbf{Dùng chung tâm khởi tạo $V^{(0)}$:} Sau khi chuẩn hóa dữ liệu theo tùy chọn (\texttt{none}, \texttt{minmax} hoặc \texttt{zscore}), máy chủ gọi \texttt{initialize\_centroids} \emph{một lần duy nhất} theo phương pháp và \texttt{seed} người dùng chọn, rồi truyền chung $V^{(0)}$ này vào cả \texttt{run\_fcm} và \texttt{run\_mcfcm}.
+    \item \textbf{Tính toán trên không gian gốc, chiếu 2D để hiển thị:} Thuật toán phân cụm và toàn bộ 5 độ đo (DB, ASWC, PBM, RI, MA) đều được tính trên đầy đủ $d$ chiều gốc; sau đó mới gọi \texttt{project\_to\_2d} (PCA) đồng thời cho tập dữ liệu $X$ và các bộ tâm cụm $V$ để vẽ biểu đồ 2D cùng tỷ lệ phương sai giải thích.
+    \item \textbf{Căn chỉnh nhãn cụm tự động:} Do phân cụm là học không giám sát, thứ tự chỉ số cụm giữa FCM và MC-FCM có thể bị hoán vị. Ở chế độ \texttt{compare}, máy chủ gọi \texttt{align\_and\_compare\_labels} (thuật toán Hungarian \cite{kuhn1955hungarian}) trả về ánh xạ \texttt{mcfcm\_to\_fcm\_map} và tập chỉ số các điểm đổi cụm \texttt{changed\_indices}.
+    \item \textbf{Xử lý ngoại lệ tập trung:} Mọi lỗi đầu vào (như $m_L \le 1$, $m_U < m_L$, $C \ge N$, dữ liệu thiếu chiều) đều được bắt và trả về mã HTTP \texttt{400} kèm đối tượng \texttt{\{"error": "...\}} để giao diện hiển thị rõ trên thanh thông báo lỗi.
+\end{enumerate}
 
 \begin{figure}[H]
-    \figplaceholder{figures/module3/ui\_overview.png}{Ảnh chụp toàn bộ giao diện chính MC-FCM Studio (chế độ So sánh FCM vs MC-FCM)}
-    \caption{Giao diện tổng quan của phần mềm MC-FCM Studio}
-    \label{fig:m3-ui-overview}
+\centering
+\begin{tikzpicture}[
+    font=\scriptsize,
+    actor/.style={rectangle, rounded corners=2pt, draw=primaryblue!85, thick, fill=blue!5, minimum width=2.4cm, minimum height=0.65cm, align=center, font=\scriptsize\bfseries},
+    msg/.style={-{Stealth[length=2mm]}, thick},
+    ret/.style={-{Stealth[length=2mm]}, thick, dashed, color=accentgreen!80!black}
+]
+    \node[actor] (fe) at (0, 0) {Frontend\\(\texttt{app.js})};
+    \node[actor] (api) at (3.9, 0) {Backend\\(\texttt{server.py})};
+    \node[actor] (m1) at (7.8, 0) {Module 1\\(Thuật toán)};
+    \node[actor] (m2) at (11.5, 0) {Module 2\\(Đánh giá)};
+
+    % Lifelines
+    \draw[dashed, gray] (0, -0.35) -- (0, -6.2);
+    \draw[dashed, gray] (3.9, -0.35) -- (3.9, -6.2);
+    \draw[dashed, gray] (7.8, -0.35) -- (7.8, -6.2);
+    \draw[dashed, gray] (11.5, -0.35) -- (11.5, -6.2);
+
+    % Sequence arrows
+    \draw[msg] (0, -0.9) -- node[above] {1. \texttt{POST /api/cluster} ($X, y$, tham số)} (3.9, -0.9);
+    \draw[msg] (3.9, -1.6) -- node[above] {2. \texttt{normalize\_data} \& \texttt{initialize\_centroids} ($V^{(0)}$)} (7.8, -1.6);
+    \draw[msg] (3.9, -2.35) -- node[above] {3. \texttt{run\_fcm}($V^{(0)}$) \& \texttt{run\_mcfcm}($V^{(0)}$)} (7.8, -2.35);
+    \draw[ret] (7.8, -3.0) -- node[above] {4. Trả $U, V, \hat{y}, m_i, \delta_i^*$, lịch sử hội tụ} (3.9, -3.0);
+    \draw[msg] (3.9, -3.65) -- node[above] {5. \texttt{project\_to\_2d}($X$, các tâm $V$)} (7.8, -3.65);
+    \draw[msg] (3.9, -4.4) -- node[above, pos=0.65] {6. \texttt{evaluate\_clustering} \& \texttt{align\_and\_compare\_labels}} (11.5, -4.4);
+    \draw[ret] (11.5, -5.05) -- node[above, pos=0.35] {7. Trả 5 độ đo, \texttt{mcfcm\_to\_fcm\_map}, điểm đổi cụm} (3.9, -5.05);
+    \draw[ret] (3.9, -5.8) -- node[above] {8. JSON kết quả $\rightarrow$ Vẽ Canvas, thẻ độ đo \& bảng $U$} (0, -5.8);
+\end{tikzpicture}
+\caption{Biểu đồ tuần tự luồng xử lý yêu cầu \texttt{POST /api/cluster} ở chế độ so sánh}
+\label{fig:m3-sequence}
 \end{figure}
 
-\begin{todobox}[Bổ sung sơ đồ và ảnh minh họa]
-Hãy chụp và thêm các ảnh giao diện thực tế (chế độ So sánh trên \texttt{synthetic\_2d}, tab Phân bố $m_i$ \& Hình 1, tab Hội tụ $J(U,V)$, bảng chỉnh $m_i$ thủ công) vào \texttt{figures/module3/} và thay thế khung giữ chỗ ở Hình~\ref{fig:m3-ui-overview}.
-\end{todobox}
+% ==============================================================================
+\section{Thiết kế giao diện và các chức năng tương tác}
+\label{sec:m3-ui}
+
+Giao diện \textbf{MC-FCM Studio} (\texttt{index.html}, \texttt{styles.css}) được tổ chức theo bố cục hai cột đáp ứng (\textit{responsive grid}): thanh điều khiển bên trái rộng $360\text{ px}$ dành cho nhập liệu và tham số, vùng làm việc chính bên phải hiển thị tóm tắt so sánh, 5 thẻ độ đo hiệu năng, khu vực biểu đồ 3 tab và bảng chi tiết ma trận độ thuộc $U$. Khi chiều rộng màn hình nhỏ hơn $1180\text{ px}$, bố cục tự động chuyển sang 1 cột để giữ khả năng đọc tốt.
+
+\subsection{Nhập liệu đa nguồn và cấu hình tham số}
+\begin{itemize}
+    \item \textbf{Dữ liệu mẫu chuẩn:} Tải nhanh 6 bộ dữ liệu chuẩn quốc tế (IRIS, WINE, WDBC, ECOLI, HEART và RUSPINI 2D) kèm nút \textit{``Áp dụng tham số khuyến nghị''} tự động điền đúng bộ $(C, m, m_L, m_U, \alpha)$ của từng bộ dữ liệu.
+    \item \textbf{Tải tệp lên:} Khu vực kéo--thả hỗ trợ \texttt{.csv}, \texttt{.txt}, \texttt{.tsv}, \texttt{.data}; tự động cập nhật danh sách cột để người dùng chọn lại dòng tiêu đề hoặc cột nhãn (\textit{Tự động nhận diện}, \textit{Không có nhãn}, hoặc chỉ định một cột cụ thể).
+    \item \textbf{Nhập thủ công 2D:} Cho phép chỉnh sửa trực tiếp bảng tọa độ $(X_1, X_2, \text{nhãn})$ hoặc bật tùy chọn \textit{``Click lên biểu đồ để thêm điểm 2D''} nhằm tạo nhanh điểm biên/nhiễu và quan sát tác động tức thời lên phân cụm.
+    \item \textbf{Cấu hình linh hoạt:} Chuyển nhanh giữa 3 chế độ (\textit{So sánh FCM vs MC-FCM}, \textit{MC-FCM đa $m_i$}, \textit{FCM cố định 1 $m$}); đồng bộ thanh trượt và ô số cho $C, m, \alpha$; hộp mở rộng cấu hình nâng cao cho $\varepsilon$, số vòng lặp tối đa, phương pháp khởi tạo tâm cụm (\texttt{kmeans++}, \texttt{random\_samples}, \texttt{random\_uniform}), \texttt{seed} và chuẩn hóa (\texttt{none}, \texttt{minmax}, \texttt{zscore}).
+\end{itemize}
+
+\subsection{Kỹ thuật trực quan hóa biểu đồ trên HTML5 Canvas (\texttt{app.js})}
+\label{sec:m3-canvas}
+
+Điểm nhấn kỹ thuật của Module 3 là bộ máy vẽ biểu đồ tương tác tự xây dựng trên HTML5 Canvas 2D, giải quyết các hạn chế thường gặp của ảnh tĩnh hoặc Canvas độ phân giải cố định:
+
+\begin{enumerate}
+    \item \textbf{Hiển thị sắc nét HiDPI/Retina và tự động co giãn:} Hàm \texttt{setupHiDPICanvas} đọc kích thước thực của khung chứa và nhân với \texttt{window.devicePixelRatio} (kẹp tối đa $2{,}5\times$), áp dụng biến đổi \texttt{ctx.setTransform(dpr, 0, 0, dpr, 0, 0)} giúp đường nét, ngôi sao tâm cụm và nhãn chữ sắc nét trên mọi màn hình độ phân giải cao. Bộ chia vạch trục \texttt{niceTicks} và \texttt{formatTick} tự động chọn bước chia đẹp ($1, 2, 5 \times 10^k$) và định dạng rút gọn/khoa học. Khi đổi kích thước cửa sổ hoặc chuyển tab biểu đồ, hệ thống tự động vẽ lại tab đang hiển thị.
+    \item \textbf{Tab 1 --- Biểu đồ phân cụm 2D (Scatter Plot):}
+    \begin{itemize}
+        \item \emph{Đồng bộ hệ trục và thu phóng:} Ở chế độ So sánh, hai biểu đồ FCM và MC-FCM dùng chung miền tọa độ (\texttt{computeScatterBounds}) và trạng thái \texttt{scatterView} (\texttt{zoom}, \texttt{panX}, \texttt{panY}). Người dùng có thể cuộn chuột để zoom quanh vị trí con trỏ (từ $0{,}8\times$ đến $20\times$), kéo chuột để di chuyển vùng nhìn, hoặc bấm nút \textit{``Đặt lại thu phóng''} để khôi phục góc nhìn gốc. Cờ \texttt{movedEnough} (ngưỡng dịch chuyển $> 4\text{ px}$) giúp phân biệt thao tác kéo pan với thao tác click thêm điểm 2D.
+        \item \emph{Vòng bao cụm (Convex Hull):} Hàm \texttt{computeConvexHull} cài đặt thuật toán \textit{Andrew's Monotone Chain} có độ phức tạp $O(n \log n)$ để vẽ vùng bao đa giác mờ cho từng cụm (bật/tắt qua tùy chọn \textit{Vòng bao cụm}), giúp quan sát trực quan vùng chồng lấn giữa các cụm.
+        \item \emph{Mã hóa trực quan đặc trưng của MC-FCM:} Kích thước điểm có thể tỉ lệ thuận với hệ số $m_i$ (điểm lõi nhỏ, điểm biên/nhiễu lớn); các điểm đổi cụm được khoanh viền vàng--đen nổi bật; mỗi tâm cụm vẽ dạng ngôi sao kèm nhãn \texttt{V1..VC} và đường nét đứt thể hiện vectơ dịch chuyển tâm từ FCM sang MC-FCM.
+        \item \emph{Hover liên kết (\textit{Linked Hover}) và chú giải tương tác:} Rê chuột vào một điểm trên biểu đồ FCM sẽ đồng thời khoanh tròn điểm đó trên biểu đồ MC-FCM (và ngược lại), hiển thị tooltip thông minh tự tránh tràn mép (\texttt{positionTooltip}) với đúng chỉ số cụm đã căn chỉnh, $m_i$, $\delta_i^*$ và phân bố độ thuộc $U$. Click vào tên từng cụm trên thanh chú giải cho phép làm nổi bật riêng cụm đó và làm mờ các cụm còn lại.
+    \end{itemize}
+    \item \textbf{Tab 2 --- Phân bố $\delta_i^* \to m_i$ và Đường cong Hình 1 bài báo:}
+    Biểu đồ trái vẽ toàn bộ các điểm $(\delta_i^*, m_i)$ tô màu theo cụm, phủ đường cong lý thuyết của Công thức~\eqref{eq:mcfcm-mi} và đường đứt nét giá trị trung bình $\bar{m}$ kèm tooltip từng điểm. Biểu đồ phải mô phỏng Hình 1 trong bài báo gốc \cite{khang2020mcfcm} (độ thuộc $U(i, 1)$ theo khoảng cách tương đối $d_1/(d_1+d_2)$ với $C=2$) cho ba đường cong $m_L, m, m_U$, cập nhật tức thời khi kéo thanh trượt và có đường gióng dọc (crosshair) đọc chính xác giá trị $U$ tại mọi vị trí.
+    \item \textbf{Tab 3 --- Hội tụ $J(U, V)$ và $\log_{10}\|V^{(l)} - V^{(l+1)}\|$:}
+    Hiển thị đường cong suy giảm hàm mục tiêu và độ dịch chuyển tâm cụm theo từng vòng lặp nguyên, kèm điểm tròn kết thúc, \textbf{đường ngưỡng hội tụ màu đỏ $\log_{10}(\varepsilon)$} và crosshair so sánh giá trị từng vòng lặp giữa FCM và MC-FCM.
+    \item \textbf{Xuất ảnh PNG và dữ liệu CSV:} Mọi biểu đồ đều có nút tải ảnh PNG độ phân giải cao (\texttt{canvas.toDataURL("image/png")}); toàn bộ bảng kết quả (tọa độ, $\delta_i^*$, $m_i$, ma trận $U$, nhãn cụm FCM/MC-FCM và nhãn gốc) có thể xuất thành tệp CSV một chạm.
+\end{enumerate}
+
+\subsection{Bảng ma trận độ thuộc \texorpdfstring{$U$}{U} và tùy chỉnh \texorpdfstring{$m_i$}{m\_i} thủ công}
+Bảng kết quả phía dưới hỗ trợ lọc theo cụm hoặc chỉ xem các điểm đổi cụm, đồng thời hiển thị thanh tiến trình trực quan cho từng độ thuộc $U(i, k)$. Để giữ mượt DOM trình duyệt trên các bộ dữ liệu lớn (như WDBC với 569 mẫu), bảng giới hạn hiển thị tối đa $300$ dòng đầu kèm thông báo sử dụng bộ lọc hoặc xuất CSV. Khi bật tùy chọn \textit{``Cho phép tùy chỉnh $m_i$ từng phần tử''}, cột $m_i$ chuyển sang ô nhập số trực tiếp; nút \textit{``Chạy lại với $m_i$ đã chỉnh''} sẽ gửi mảng \texttt{custom\_m} lên \texttt{POST /api/cluster} giúp kiểm chứng trực tiếp độ nhạy của phân cụm với từng phần tử cụ thể.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/module3/ui_overview.png}
+    \caption{Giao diện tổng quan của phần mềm MC-FCM Studio ở chế độ So sánh FCM vs MC-FCM trên bộ dữ liệu IRIS}
+    \label{fig:m3-ui-overview}
+\end{figure}

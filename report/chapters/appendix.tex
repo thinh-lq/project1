@@ -1,0 +1,46 @@
+% ==============================================================================
+% Phụ lục: Hướng dẫn cài đặt, chạy phần mềm & kiểm thử
+% ==============================================================================
+\chapter{Hướng dẫn cài đặt, chạy phần mềm và kiểm thử}
+\label{chap:appendix}
+
+\section{Yêu cầu môi trường}
+\begin{itemize}
+    \item \textbf{Ngôn ngữ:} Python 3.9 trở lên.
+    \item \textbf{Thư viện Python:} \texttt{numpy}, \texttt{scipy}, \texttt{scikit-learn}.
+    \item \textbf{Trình duyệt:} Bất kỳ trình duyệt hiện đại nào (Chrome, Edge, Firefox, Safari).
+\end{itemize}
+
+\section{Khởi chạy ứng dụng web}
+Tại thư mục gốc dự án (\texttt{project1/}), chạy lệnh sau:
+\begin{lstlisting}[language=bash, numbers=none]
+python3 run.py
+\end{lstlisting}
+Trình duyệt sẽ tự động mở tại địa chỉ \texttt{http://127.0.0.1:8050}. Có thể tùy chỉnh cổng hoặc tắt tự động mở trình duyệt bằng:
+\begin{lstlisting}[language=bash, numbers=none]
+python3 run.py --host 127.0.0.1 --port 8080 --no-browser
+\end{lstlisting}
+
+\section{Chạy bộ kiểm thử tự động}
+Để xác minh cả 3 module độc lập và kiểm thử tích hợp toàn hệ thống:
+\begin{lstlisting}[language=bash, numbers=none]
+python3 -m modules.module1_algorithm.test_module1
+python3 -m modules.module2_data_eval.test_module2
+python3 -m modules.module3_web_ui.test_module3
+python3 -m tests.test_mcfcm
+\end{lstlisting}
+
+\section{Cấu trúc mã nguồn dự án}
+\begin{lstlisting}[language={}, numbers=none, basicstyle=\ttfamily\footnotesize]
+project1/
+|-- run.py                          # Điểm vào khởi chạy Web Server
+|-- sample_data.csv                 # Tệp dữ liệu mẫu kiểm thử upload
+|-- modules/
+|   |-- contracts.py                # Hợp đồng dữ liệu chung giữa 3 module
+|   |-- module1_algorithm/          # [Người 1] fuzzification.py, fcm.py, preprocessing.py
+|   |-- module2_data_eval/          # [Người 2] datasets.py, metrics.py
+|   `-- module3_web_ui/             # [Người 3] server.py, static/{index.html,styles.css,app.js}
+|-- tests/
+|   `-- test_mcfcm.py               # Kiểm thử tích hợp toàn hệ thống
+`-- report/                         # Báo cáo Project 1 bằng LaTeX (tách theo 3 module)
+\end{lstlisting}

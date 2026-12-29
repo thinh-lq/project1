@@ -1,0 +1,25 @@
+% ==============================================================================
+% Mục 6.3: Kiểm thử & đánh giá Module 3
+% CHỦ SỞ HỮU: NGƯỜI 3 (chỉ Người 3 sửa file này)
+% ==============================================================================
+\section{Kiểm thử và đánh giá Module 3 (Giao diện Web \& Tích hợp)}
+\label{sec:exp-m3}
+
+\subsection{Kết quả kiểm thử HTTP API và tích hợp đầu--cuối}
+Bộ kiểm thử \texttt{modules/module3\_web\_ui/test\_module3.py} khởi chạy máy chủ cục bộ \texttt{ThreadingHTTPServer} và kiểm chứng các luồng tích hợp (kết quả: \texttt{PASS}):
+\begin{itemize}
+    \item Tải trang chủ \texttt{GET /} trả về giao diện \texttt{MC-FCM Studio}.
+    \item Kiểm tra \texttt{GET /api/health}, \texttt{GET /api/datasets} (5 bộ) và \texttt{GET /api/datasets/iris}.
+    \item Gửi \texttt{POST /api/cluster} ở chế độ \texttt{compare} trên IRIS ($C=3, m=2{,}0, m_L=1{,}1, m_U=9{,}1, \alpha=2{,}5, \text{seed}=42$): cả FCM và MC-FCM đều hội tụ, trả về khối \texttt{comparison} xác định có \textbf{9 điểm đổi cụm}.
+\end{itemize}
+Ngoài ra, kiểm thử tích hợp toàn hệ thống \texttt{python3 -m tests.test\_mcfcm} cũng đạt trạng thái \texttt{PASS}.
+
+\begin{todobox}[Người 3 --- Bổ sung kịch bản demo và ảnh kết quả]
+Bạn hãy bổ sung các minh họa chạy thực tế của giao diện web (đặt ảnh trong \texttt{figures/module3/}):
+\begin{itemize}
+    \item Ảnh so sánh FCM vs MC-FCM trên \texttt{synthetic\_2d} (làm nổi bật các điểm biên/nhiễu đổi cụm và kích thước theo $m_i$).
+    \item Ảnh tab \textit{Phân bố $m_i$ \& Hình 1} khi thay đổi $\alpha < 1$, $\alpha = 1$, $\alpha > 1$.
+    \item Ảnh tab \textit{Hội tụ $J(U, V)$} và minh họa chức năng chỉnh sửa $m_i$ thủ công / xuất tệp CSV.
+    \item Đánh giá thời gian phản hồi giao diện và trải nghiệm sử dụng.
+\end{itemize}
+\end{todobox}

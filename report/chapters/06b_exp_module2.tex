@@ -1,0 +1,23 @@
+% ==============================================================================
+% Mục 6.2: Thực nghiệm & đánh giá Module 2
+% CHỦ SỞ HỮU: NGƯỜI 2 (chỉ Người 2 sửa file này)
+% ==============================================================================
+\section{Thực nghiệm và đánh giá Module 2 (Dữ liệu \& Đánh giá hiệu năng)}
+\label{sec:exp-m2}
+
+\subsection{Kết quả kiểm thử đơn vị độc lập}
+Bộ kiểm thử \texttt{modules/module2\_data\_eval/test\_module2.py} chạy độc lập không phụ thuộc Module 1 và Module 3 gồm 3 kịch bản (đều \texttt{PASS}):
+\begin{itemize}
+    \item \texttt{test\_builtin\_datasets}: xác nhận danh sách trả về đúng 5 bộ dữ liệu và kích thước bộ IRIS là $(150, 4)$ cùng nhãn $(150,)$.
+    \item \texttt{test\_csv\_parser}: kiểm tra khả năng tự nhận diện tiêu đề, cột nhãn dạng chuỗi và tách đúng ma trận thuộc tính số.
+    \item \texttt{test\_metrics\_and\_alignment}: kiểm tra 5 độ đo trên phân hoạch hoàn hảo bị hoán vị nhãn (1 đổi chỗ với 0), xác nhận $\text{DB} < 0{,}1$, $\text{ASWC} > 10$, $\text{PBM} > 0$, $\text{RI} = 1{,}0$, $\text{MA} = 1{,}0$ và số điểm đổi cụm bằng $0$.
+\end{itemize}
+
+\begin{todobox}[Người 2 --- Bổ sung kết quả thực nghiệm dữ liệu \& độ đo]
+Bạn hãy điền thêm các thực nghiệm riêng của Module 2 tại đây, gợi ý:
+\begin{itemize}
+    \item Bảng so sánh 5 độ đo khi thay đổi chế độ chuẩn hóa (\texttt{none}, \texttt{minmax}, \texttt{zscore}) trên IRIS / WINE / WDBC.
+    \item Kiểm tra độ chính xác và tốc độ của \texttt{parse\_csv\_text} trên các định dạng CSV/TSV/khoảng trắng khác nhau (gồm cả tệp \texttt{sample\_data.csv} và các tệp lỗi).
+    \item Bảng phân tích tham số $\alpha$ tối ưu cho \textbf{DB} vs tối ưu cho \textbf{MA} (đối chiếu kịch bản iii và iv trong Mục 4 bài báo \cite{khang2020mcfcm}).
+\end{itemize}
+\end{todobox}

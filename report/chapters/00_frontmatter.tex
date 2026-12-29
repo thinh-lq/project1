@@ -1,0 +1,138 @@
+% ==============================================================================
+% Trang bìa, Lời cảm ơn, Tóm tắt & Danh mục từ viết tắt
+% ==============================================================================
+
+% -------------------- TRANG BÌA --------------------
+\begin{titlepage}
+    \thispagestyle{empty}
+    % Viền khung trang bìa chuẩn báo cáo HUST
+    \begin{tikzpicture}[remember picture, overlay]
+        \draw[line width=2pt, color=hustred]
+            ($(current page.north west)+(2.2cm,-1.8cm)$)
+            rectangle
+            ($(current page.south east)+(-1.6cm,1.8cm)$);
+        \draw[line width=0.6pt, color=hustred]
+            ($(current page.north west)+(2.35cm,-1.95cm)$)
+            rectangle
+            ($(current page.south east)+(-1.75cm,1.95cm)$);
+    \end{tikzpicture}
+
+    \begin{center}
+        \vspace*{0.2cm}
+        {\large\bfseries \UniversityName}\\[0.2cm]
+        {\large\bfseries \SchoolName}\\[0.25cm]
+        \rule{6cm}{0.8pt}\\[0.6cm]
+
+        % Logo trường (tự động chèn nếu đặt file vào figures/shared/logo-hust.png)
+        \IfFileExists{figures/shared/logo-hust.png}{%
+            \includegraphics[width=2.6cm]{figures/shared/logo-hust.png}\\[0.6cm]
+        }{%
+            \fcolorbox{gray}{gray!8}{\parbox[c][2.5cm][c]{2.5cm}{\centering\small\color{gray}Logo HUST\\[2pt]\tiny\texttt{figures/shared/}\\\tiny\texttt{logo-hust.png}}}\\[0.6cm]
+        }
+
+        {\Large\bfseries BÁO CÁO \CourseName}\\[0.15cm]
+        {\normalsize Mã học phần: \CourseCode \quad -- \quad Học kỳ: \Semester}\\[0.8cm]
+
+        {\Large\bfseries\color{hustred} \ProjectTitle}\\[0.35cm]
+        {\normalsize\itshape \ProjectSubtitle}\\[1.0cm]
+    \end{center}
+
+    \begin{flushleft}
+        \hspace*{0.5cm}
+        \begin{tabular}{@{} L{5.7cm} L{8.6cm} @{}}
+            \textbf{Giảng viên hướng dẫn:} & \AdvisorTitle\ \AdvisorName \\[0.35cm]
+            \multicolumn{2}{@{}l}{\textbf{Nhóm sinh viên thực hiện:}} \\[0.15cm]
+            \quad 1. \MemberOneName & MSSV: \MemberOneID \quad (\MemberOneClass) \\
+                                    & \textit{\footnotesize Phụ trách: \MemberOneModule} \\[0.2cm]
+            \quad 2. \MemberTwoName & MSSV: \MemberTwoID \quad (\MemberTwoClass) \\
+                                    & \textit{\footnotesize Phụ trách: \MemberTwoModule} \\[0.2cm]
+            \quad 3. \MemberThreeName & MSSV: \MemberThreeID \quad (\MemberThreeClass) \\
+                                    & \textit{\footnotesize Phụ trách: \MemberThreeModule} \\
+        \end{tabular}
+    \end{flushleft}
+
+    \vfill
+    \begin{center}
+        {\bfseries \Location, \SubmissionDate}
+        \vspace*{0.2cm}
+    \end{center}
+\end{titlepage}
+
+\clearpage
+\pagenumbering{roman}
+\setcounter{page}{1}
+
+% -------------------- LỜI CẢM ƠN --------------------
+\thispagestyle{plain}
+\begin{center}
+    {\Large\bfseries\color{hustred} LỜI CẢM ƠN}
+\end{center}
+\vspace{0.5cm}
+
+Lời đầu tiên, nhóm em xin gửi lời cảm ơn chân thành tới \AdvisorTitle\ \AdvisorName\ đã tận tình định hướng, chỉ dẫn và góp ý trong suốt quá trình nhóm thực hiện học phần \CourseName. Những nhận xét chuyên môn của thầy/cô đã giúp nhóm hiểu sâu hơn bản chất toán học của thuật toán phân cụm mờ, cách thiết kế hệ thống theo hướng mô-đun hóa và phương pháp đánh giá thực nghiệm một cách khoa học.
+
+Nhóm em cũng xin cảm ơn các thầy cô thuộc \SchoolName, \UniversityName\ đã trang bị cho nhóm những kiến thức nền tảng vững chắc về thuật toán, khai phá dữ liệu và kỹ thuật phần mềm để hoàn thành đề tài này.
+
+Mặc dù nhóm đã nỗ lực nghiên cứu, cài đặt và kiểm thử kỹ lưỡng, báo cáo không tránh khỏi những thiếu sót nhất định. Nhóm em rất mong nhận được sự nhận xét và góp ý từ thầy/cô để có thể hoàn thiện hơn trong các đồ án tiếp theo.
+
+\vspace{1cm}
+\begin{flushright}
+    \textit{\Location, \SubmissionDate}\\[0.3cm]
+    \textbf{Nhóm sinh viên thực hiện}
+\end{flushright}
+
+% -------------------- TÓM TẮT ĐỀ TÀI --------------------
+\newpage
+\thispagestyle{plain}
+\begin{center}
+    {\Large\bfseries\color{hustred} TÓM TẮT ĐỀ TÀI}
+\end{center}
+\vspace{0.5cm}
+
+Phân cụm mờ \textit{Fuzzy C-Means} (FCM) là một trong những thuật toán học không giám sát phổ biến nhờ khả năng biểu diễn độ thuộc mềm của mỗi phần tử đối với nhiều cụm khác nhau. Tuy nhiên, thuật toán FCM chuẩn chỉ sử dụng một hệ số mờ hóa $m$ duy nhất cho toàn bộ tập dữ liệu, dẫn đến nhạy cảm với nhiễu, phần tử ngoại lai và các điểm nằm ở vùng ranh giới giữa các cụm.
+
+Trong đề tài Project 1 này, nhóm xây dựng hệ thống \textbf{MC-FCM Studio} nhằm cài đặt, tối ưu hóa và trực quan hóa thuật toán \textbf{MC-FCM} (\textit{Fuzzy C-Means Clustering Algorithm with Multiple Fuzzification Coefficients}) theo nghiên cứu của Khang và cộng sự (2020) \cite{khang2020mcfcm}, kết hợp hệ thống tiêu chí đánh giá hiệu năng phân cụm theo tổng quan của Vendramin và cộng sự (2010) \cite{vendramin2010validity}. Hệ thống được kiến trúc thành \textbf{3 module độc lập} giao tiếp thông qua hợp đồng dữ liệu chung (\texttt{modules/contracts.py}):
+
+\begin{itemize}
+    \item \textbf{Module 1 (Lõi thuật toán \& Tiền xử lý):} Cài đặt và tối ưu hóa bước tính mật độ lân cận $\delta_i^*$, đa hệ số mờ hóa $m_i$, các thuật toán FCM, MC-FCM, FCMT2I (giảm kiểu Karnik--Mendel), cơ chế đa khởi tạo (\texttt{multi-start}), chuẩn hóa dữ liệu và chiếu PCA 2D.
+    \item \textbf{Module 2 (Dữ liệu \& Đánh giá hiệu năng):} Quản lý 5 bộ dữ liệu mẫu (3 bộ chuẩn UCI: IRIS, WINE, WDBC và 2 bộ 2D trực quan), xây dựng bộ đọc CSV/TXT/TSV tự động, cài đặt đầy đủ 5 độ đo (DB, ASWC, PBM, RI, MA) và hàm căn chỉnh nhãn tối ưu Hungarian.
+    \item \textbf{Module 3 (Giao diện Web \& Tích hợp):} Xây dựng máy chủ REST API và giao diện tương tác trực quan hỗ trợ nhập dữ liệu đa nguồn, so sánh trực tiếp FCM và MC-FCM trên cùng tâm khởi tạo, biểu diễn phân bố $m_i$, đường cong độ thuộc Hình 1 bài báo, đồ thị hội tụ hàm mục tiêu, chỉnh sửa $m_i$ thủ công và xuất kết quả CSV.
+\end{itemize}
+
+Kết quả kiểm thử tự động và thực nghiệm đối chiếu trên 3 bộ dữ liệu UCI (IRIS, WINE, WDBC) cho thấy thuật toán MC-FCM đạt độ chính xác phân cụm (RI và MA) vượt trội so với FCM chuẩn và FCMT2I, đồng thời tối ưu hóa bước tính $m_i$ giúp giảm độ phức tạp bộ nhớ từ $O(N^2 d)$ xuống $O(N^2)$ và tăng tốc khoảng $7\times$ trên bộ dữ liệu WDBC.
+
+\noindent\textbf{Từ khóa:} Phân cụm mờ, Fuzzy C-Means, MC-FCM, đa hệ số mờ hóa, FCMT2I, tiêu chí đánh giá phân cụm, trực quan hóa dữ liệu.
+
+% -------------------- DANH MỤC TỪ VIẾT TẮT --------------------
+\newpage
+\thispagestyle{plain}
+\begin{center}
+    {\Large\bfseries\color{hustred} DANH MỤC TỪ VIẾT TẮT}
+\end{center}
+\vspace{0.5cm}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{L{3.0cm} L{5.2cm} L{6.2cm}}
+\toprule
+\textbf{Từ viết tắt} & \textbf{Thuật ngữ tiếng Anh} & \textbf{Ý nghĩa tiếng Việt} \\
+\midrule
+API   & Application Programming Interface & Giao diện lập trình ứng dụng \\
+ASWC  & Alternative Silhouette Width Criterion & Tiêu chí độ rộng Silhouette thay thế \\
+CSV   & Comma-Separated Values & Định dạng tệp dữ liệu phân tách dấu phẩy \\
+DB    & Davies--Bouldin Index & Chỉ số Davies--Bouldin \\
+FCM   & Fuzzy C-Means & Thuật toán phân cụm mờ C-Means \\
+FCMT2I & Interval Type-2 Fuzzy C-Means & Phân cụm mờ loại 2 dạng khoảng \\
+KM    & Karnik--Mendel & Thuật toán giảm kiểu Karnik--Mendel \\
+MA    & Mean Accuracy & Độ chính xác phân cụm trung bình \\
+MC-FCM & Multiple-Coefficient FCM & FCM với đa hệ số mờ hóa $m_i$ \\
+PBM   & Pakhira--Bandyopadhyay--Maulik & Chỉ số đánh giá phân cụm PBM \\
+PCA   & Principal Component Analysis & Phân tích thành phần chính \\
+REST  & Representational State Transfer & Kiến trúc dịch vụ web REST \\
+RI    & Rand Index & Chỉ số Rand đánh giá độ tương đồng phân hoạch \\
+SVD   & Singular Value Decomposition & Phân rã giá trị suy biến \\
+UCI   & University of California, Irvine & Kho dữ liệu học máy chuẩn UCI \\
+UI    & User Interface & Giao diện người dùng \\
+\bottomrule
+\end{tabular}
+\end{table}

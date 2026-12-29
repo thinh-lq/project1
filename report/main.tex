@@ -1,0 +1,74 @@
+% ==============================================================================
+% File chính biên dịch toàn bộ Báo cáo Project 1 — MC-FCM Studio
+% Cách biên dịch đầy đủ:
+%   pdflatex main && bibtex main && pdflatex main && pdflatex main
+% Hoặc dùng latexmk:
+%   latexmk -pdf main.tex
+% ==============================================================================
+
+\documentclass[12pt, a4paper, oneside]{report}
+
+\input{config}
+\input{preamble}
+
+% ------------------------------------------------------------------------------
+% TÙY CHỌN BIÊN DỊCH RIÊNG TỪNG MODULE (giúp mỗi thành viên xem nhanh phần mình)
+% Bỏ dấu % ở đúng dòng bạn cần. Khi nộp bản merge cuối, GIỮ TẤT CẢ COMMENT!
+% ------------------------------------------------------------------------------
+% \includeonly{chapters/03_module1_algorithm}
+% \includeonly{chapters/04_module2_data_eval}
+% \includeonly{chapters/05_module3_web_ui}
+% \includeonly{chapters/06_experiments_results} % Chứa 06a, 06b, 06c
+
+\begin{document}
+
+% ==================== PHẦN MỞ ĐẦU (Trang bìa, Lời cảm ơn, Mục lục) ====================
+\input{chapters/00_frontmatter}
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Mục lục}
+\tableofcontents
+
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Danh mục hình vẽ}
+\listoffigures
+
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Danh mục bảng biểu}
+\listoftables
+
+% ==================== NỘI DUNG CHÍNH ====================
+\clearpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+% Phần chung (thống nhất cả nhóm)
+\include{chapters/01_introduction}          % Chương 1: Mở đầu & Phân công 3 module
+\include{chapters/02_background}            % Chương 2: Cơ sở lý thuyết
+
+% 3 Chương độc lập tương ứng 3 module (mỗi thành viên chỉ sửa file của mình)
+\include{chapters/03_module1_algorithm}     % [NGƯỜI 1] Chương 3: Module 1
+\include{chapters/04_module2_data_eval}     % [NGƯỜI 2] Chương 4: Module 2
+\include{chapters/05_module3_web_ui}        % [NGƯỜI 3] Chương 5: Module 3
+
+% Chương thực nghiệm (gồm 3 file con 06a, 06b, 06c tách riêng cho 3 thành viên)
+\include{chapters/06_experiments_results}
+
+% Kết luận chung
+\include{chapters/07_conclusion}
+
+% ==================== TÀI LIỆU THAM KHẢO ====================
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Tài liệu tham khảo}
+\bibliographystyle{unsrt}
+\bibliography{references}
+
+% ==================== PHỤ LỤC ====================
+\appendix
+\include{chapters/appendix}
+
+\end{document}

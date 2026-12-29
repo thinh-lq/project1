@@ -171,7 +171,7 @@ async function init() {
       opt.textContent = ds.name;
       sel.appendChild(opt);
     });
-    await loadBuiltin("synthetic_2d", true);
+    await loadBuiltin(res.datasets[0].id, true);
     await runClustering();
   } catch (err) {
     showError(err.message);
@@ -253,7 +253,7 @@ function updateModeUI() {
   } else if (state.mode === "mcfcm") {
     boxFcm.classList.add("hidden");
     boxMc.classList.remove("hidden");
-    hint.innerHTML = "Chạy thuật toán <strong>MC-FCM</strong> (đề xuất trong bài báo): mỗi phần tử X<sub>i</sub> có hệ số mờ hóa m<sub>i</sub> riêng dựa trên mật độ lân cận.";
+    hint.innerHTML = "Chạy thuật toán <strong>MC-FCM</strong>: mỗi phần tử X<sub>i</sub> có hệ số mờ hóa m<sub>i</sub> riêng dựa trên mật độ lân cận.";
   } else {
     boxFcm.classList.remove("hidden");
     boxMc.classList.add("hidden");
@@ -542,6 +542,7 @@ function renderScatterSection(res) {
   const changedSet = new Set(res.comparison ? res.comparison.changed_indices : []);
   const highlightChanged = $("chk-highlight-changed").checked;
   const sizeByM = $("chk-size-by-m").checked;
+  const showHull = $("chk-show-hull").checked;
   const baseBounds = computeScatterBounds(res);
   const axisLabels = getScatterAxisLabels(res);
 
@@ -558,6 +559,7 @@ function renderScatterSection(res) {
       colorMap: null,
       changedSet: highlightChanged ? changedSet : null,
       sizeByM: false,
+      showHull,
       baseBounds,
       axisLabels,
       compareOtherRun: res.mcfcm,
@@ -567,6 +569,7 @@ function renderScatterSection(res) {
       colorMap: res.comparison.mcfcm_to_fcm_map,
       changedSet: highlightChanged ? changedSet : null,
       sizeByM,
+      showHull,
       baseBounds,
       axisLabels,
       prevCentroids2d: res.fcm.centroids_2d,
@@ -583,6 +586,7 @@ function renderScatterSection(res) {
       colorMap: null,
       changedSet: null,
       sizeByM: false,
+      showHull,
       baseBounds,
       axisLabels
     });
@@ -596,6 +600,7 @@ function renderScatterSection(res) {
       colorMap: null,
       changedSet: null,
       sizeByM,
+      showHull,
       baseBounds,
       axisLabels
     });
@@ -640,11 +645,39 @@ function renderScatterSection(res) {
   }
 }
 
+function computeConvexHull(pts) {
+  if (pts.length < 3) return pts;
+  const sorted = [...pts].sort((a, b) => (a[0] === b[0] ? a[1] - b[1] : a[0] - b[0]));
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower = [];
+  for (const p of sorted) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+    lower.push(p);
+  }
+  const upper = [];
+  for (let i = sorted.length - 1; i >= 0; i--) {
+    const p = sorted[i];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+    upper.push(p);
+  }
+  upper.pop();
+  lower.pop();
+  return lower.concat(upper);
+}
+
+function hexToRgba(hex, alpha) {
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 function drawScatter(canvasId, points2d, runData, opts) {
   const {
     colorMap = null,
     changedSet = null,
     sizeByM = false,
+    showHull = true,
     baseBounds,
     axisLabels = { xLabel: "X1", yLabel: "X2" },
     prevCentroids2d = null,
@@ -731,11 +764,42 @@ function drawScatter(canvasId, points2d, runData, opts) {
   ctx.fillText(axisLabels.yLabel, 0, 0);
   ctx.restore();
 
-  // Clip plot region for points & centroids
+  // Clip plot region for hulls, points & centroids
   ctx.save();
   ctx.beginPath();
   ctx.rect(padL, padT, plotW, plotH);
   ctx.clip();
+
+  // Draw cluster boundary hulls (vòng bao cụm)
+  if (showHull) {
+    const groups = new Map();
+    points2d.forEach((pt, i) => {
+      const rawCluster = runData.labels[i];
+      const colorIdx = colorMap ? (colorMap[rawCluster] ?? rawCluster) : rawCluster;
+      if (!groups.has(colorIdx)) groups.set(colorIdx, []);
+      groups.get(colorIdx).push([toPx(pt[0]), toPy(pt[1])]);
+    });
+
+    groups.forEach((clusterPts, colorIdx) => {
+      if (clusterPts.length < 3) return;
+      const hull = computeConvexHull(clusterPts);
+      if (hull.length < 3) return;
+      const color = CLUSTER_COLORS[colorIdx % CLUSTER_COLORS.length];
+      const isDimmed = state.selectedCluster !== null && colorIdx !== state.selectedCluster;
+
+      ctx.save();
+      ctx.beginPath();
+      hull.forEach(([hx, hy], idx) => (idx === 0 ? ctx.moveTo(hx, hy) : ctx.lineTo(hx, hy)));
+      ctx.closePath();
+      ctx.fillStyle = hexToRgba(color, isDimmed ? 0.03 : 0.12);
+      ctx.fill();
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = hexToRgba(color, isDimmed ? 0.16 : 0.62);
+      ctx.lineWidth = isDimmed ? 1.0 : 1.6;
+      ctx.stroke();
+      ctx.restore();
+    });
+  }
 
   const mVals = runData.m_values;
   const minM = Math.min(...mVals);
@@ -1777,6 +1841,7 @@ function bindEvents() {
   $("btn-export-csv").addEventListener("click", exportResultsCSV);
 
   // Scatter toggles
+  $("chk-show-hull").addEventListener("change", () => state.lastResult && renderScatterSection(state.lastResult));
   $("chk-size-by-m").addEventListener("change", () => state.lastResult && renderScatterSection(state.lastResult));
   $("chk-highlight-changed").addEventListener("change", () => state.lastResult && renderScatterSection(state.lastResult));
 

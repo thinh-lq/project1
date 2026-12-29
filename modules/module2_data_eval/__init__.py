@@ -8,6 +8,7 @@ from .datasets import (
     summarize_dataset,
 )
 from .metrics import (
+    CORE_METRIC_SPECS,
     adjusted_rand_index,
     align_and_compare_labels,
     alternative_silhouette_width_criterion,
@@ -15,6 +16,7 @@ from .metrics import (
     davies_bouldin_index,
     evaluate_clustering,
     evaluate_extended_criteria,
+    evaluate_single_metric,
     jaccard_index,
     mean_accuracy,
     partition_coefficient,
@@ -42,7 +44,9 @@ __all__ = [
     "mean_accuracy",
     "partition_coefficient",
     "partition_entropy",
+    "CORE_METRIC_SPECS",
     "evaluate_clustering",
+    "evaluate_single_metric",
     "evaluate_extended_criteria",
     "align_and_compare_labels",
     "rank_candidate_partitions",

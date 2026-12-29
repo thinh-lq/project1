@@ -5,19 +5,170 @@
 \section{Thực nghiệm và đánh giá Module 2 (Dữ liệu \& Đánh giá hiệu năng)}
 \label{sec:exp-m2}
 
-\subsection{Kết quả kiểm thử đơn vị độc lập}
-Bộ kiểm thử \texttt{modules/module2\_data\_eval/test\_module2.py} chạy độc lập không phụ thuộc Module 1 và Module 3 gồm 3 kịch bản (đều \texttt{PASS}):
+\subsection{Kết quả kiểm thử đơn vị và đối chiếu \texttt{scikit-learn}}
+Bộ kiểm thử độc lập \texttt{modules/module2\_data\_eval/test\_module2.py} gồm 4 kịch bản toàn diện (tất cả đều đạt \texttt{PASS}):
 \begin{itemize}
-    \item \texttt{test\_builtin\_datasets}: xác nhận danh sách trả về đúng 5 bộ dữ liệu và kích thước bộ IRIS là $(150, 4)$ cùng nhãn $(150,)$.
-    \item \texttt{test\_csv\_parser}: kiểm tra khả năng tự nhận diện tiêu đề, cột nhãn dạng chuỗi và tách đúng ma trận thuộc tính số.
-    \item \texttt{test\_metrics\_and\_alignment}: kiểm tra 5 độ đo trên phân hoạch hoàn hảo bị hoán vị nhãn (1 đổi chỗ với 0), xác nhận $\text{DB} < 0{,}1$, $\text{ASWC} > 10$, $\text{PBM} > 0$, $\text{RI} = 1{,}0$, $\text{MA} = 1{,}0$ và số điểm đổi cụm bằng $0$.
+    \item \texttt{test\_all\_builtin\_datasets\_match\_paper\_specs}: xác nhận đủ 6 bộ dữ liệu chuẩn quốc tế (IRIS, WINE, WDBC, ECOLI, HEART, RUSPINI) khớp đúng kích thước $(N, d, C)$, không chứa giá trị \texttt{NaN}/\texttt{Inf} và kiểm tra hàm \texttt{summarize\_dataset}.
+    \item \texttt{test\_csv\_parser\_advanced\_cases\_and\_sample\_files}: kiểm thử đọc tệp chứa UTF-8 BOM, chú thích \texttt{\#}, dấu chấm phẩy \texttt{;}, cột STT \texttt{stt}, ô khuyết \texttt{?}/\texttt{NA}, cột nhãn số \texttt{target}, chế độ ép không nhãn (\texttt{label\_column=-1}) và các tệp mẫu chuẩn (\texttt{ecoli\_uci.csv}, \texttt{heart\_uci\_with\_missing.csv}, \texttt{ruspini\_unlabeled.csv}).
+    \item \texttt{test\_vendramin\_2010\_fig5\_and\_sklearn\_equivalence}: kiểm chứng khớp chính xác trên ví dụ đối chứng 8 phần tử ($a=5, b=7, c=2, d=14 \Rightarrow \text{RI} = 19/28 \approx 0{,}6786$, $\text{Jaccard} = 5/14$) \cite{vendramin2010validity}, đồng thời đối chiếu các chỉ số \texttt{DB}, \texttt{SWC}, \texttt{VRC}, \texttt{RI}, \texttt{ARI} tự cài đặt với thư viện chuẩn \texttt{scikit-learn} \cite{pedregosa2011sklearn} trên bộ IRIS cho sai số tuyệt đối \textbf{$< 10^{-10}$}.
+    \item \texttt{test\_fuzzy\_indices\_alignment\_and\_optimal\_k\_on\_ruspini}: kiểm tra hai độ đo mờ \texttt{PC}/\texttt{PE}, kiểm tra căn chỉnh nhãn \texttt{align\_and\_compare\_labels} khi có cụm rỗng và xác nhận đồng thuận bầu chọn số cụm tối ưu $k^* = 4$ trên bộ dữ liệu Ruspini.
 \end{itemize}
 
-\begin{todobox}[Người 2 --- Bổ sung kết quả thực nghiệm dữ liệu \& độ đo]
-Bạn hãy điền thêm các thực nghiệm riêng của Module 2 tại đây, gợi ý:
+\subsection{Đánh giá bộ đọc và làm sạch dữ liệu CSV (\texttt{parse\_csv\_text})}
+Bảng~\ref{tab:m2-csv-bench} ghi nhận kết quả kiểm thử hàm \texttt{parse\_csv\_text} trên toàn bộ 7 tệp dữ liệu trong thư mục \texttt{sample\_datasets/}. Bộ phân tích nhận diện chính xác mọi cấu trúc tệp trong thời gian dưới $60\text{ ms}$, tự động loại cột mã định danh \texttt{seq\_name} của ECOLI, tự động điền 6 giá trị khuyết \texttt{?} bằng trung vị trên HEART, và không nhầm cột tọa độ \texttt{y} của \texttt{ruspini\_unlabeled.csv} thành cột nhãn lớp.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Kết quả kiểm thử bộ đọc và làm sạch tệp CSV trên 7 tệp chuẩn trong \texttt{sample\_datasets/}}
+\label{tab:m2-csv-bench}
+\begin{tabular}{L{4.8cm} C{1.45cm} C{1.75cm} C{1.8cm} C{1.4cm} C{1.45cm}}
+\toprule
+\textbf{Tên tệp CSV} & \textbf{Kích thước} & \textbf{Nhận nhãn} & \textbf{Cột ID đã lọc} & \textbf{Ô điền khuyết} & \textbf{Thời gian} \\
+\midrule
+\texttt{iris\_uci.csv} & $150 \times 4$ & Có (3 lớp) & Không & 0 & 2{,}25 ms \\
+\texttt{wine\_uci.csv} & $178 \times 13$ & Có (3 lớp) & Không & 0 & 11{,}83 ms \\
+\texttt{wdbc\_uci.csv} & $569 \times 30$ & Có (2 lớp) & Không & 0 & 56{,}79 ms \\
+\texttt{ecoli\_uci.csv} & $336 \times 7$ & Có (8 lớp) & \texttt{seq\_name} & 0 & 8{,}86 ms \\
+\texttt{heart\_uci\_with\_missing.csv} & $303 \times 13$ & Có (2 lớp) & Không & 6 (\texttt{?}) & 12{,}16 ms \\
+\texttt{ruspini\_1970.csv} & $75 \times 2$ & Có (4 lớp) & Không & 0 & 0{,}68 ms \\
+\texttt{ruspini\_unlabeled.csv} & $75 \times 2$ & Không & Không & 0 & 0{,}72 ms \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Thực nghiệm đối chiếu đầy đủ trên cả 6 bộ dữ liệu chuẩn quốc tế}
+Bảng~\ref{tab:m2-all6} tổng hợp kết quả đánh giá của Module 2 cho hai thuật toán FCM chuẩn ($m=2$) và MC-FCM chạy trên cùng tâm khởi tạo $V^{(0)}$ (\texttt{seed=42}, dữ liệu nguyên bản) trên đầy đủ 6 bộ dữ liệu chuẩn.
+
+\begin{table}[H]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\caption{Đánh giá 5 độ đo và số điểm đổi cụm giữa FCM ($m=2$) và MC-FCM trên 6 bộ dữ liệu chuẩn}
+\label{tab:m2-all6}
+\begin{tabular}{L{1.85cm} L{1.45cm} C{0.85cm} C{1.2cm} C{1.2cm} C{1.9cm} C{1.1cm} C{1.1cm} C{1.35cm}}
+\toprule
+\textbf{Dataset} & \textbf{Thuật toán} & \textbf{Vòng} & \textbf{DB $\downarrow$} & \textbf{ASWC $\uparrow$} & \textbf{PBM $\uparrow$} & \textbf{RI $\uparrow$} & \textbf{MA $\uparrow$} & \textbf{Đổi cụm} \\
+\midrule
+\multirow{2}{*}{\textbf{IRIS}}
+ & FCM    & 21  & \textbf{0{,}6692} & \textbf{2{,}9750} & \textbf{24{,}75} & 0{,}8797 & 0{,}8933 & \multirow{2}{*}{9 / 150} \\
+ & MC-FCM & 230 & 0{,}6916 & 2{,}8770 & 22{,}87 & \textbf{0{,}9124} & \textbf{0{,}9267} & \\
+\midrule
+\multirow{2}{*}{\textbf{WINE}}
+ & FCM    & 56 & 0{,}5394 & \textbf{2{,}6201} & \textbf{469\,183{,}05} & 0{,}7105 & 0{,}6854 & \multirow{2}{*}{11 / 178} \\
+ & MC-FCM & \textbf{31} & \textbf{0{,}5283} & 2{,}6032 & 440\,088{,}79 & \textbf{0{,}7321} & \textbf{0{,}7247} & \\
+\midrule
+\multirow{2}{*}{\textbf{WDBC}}
+ & FCM    & 26 & \textbf{0{,}5044} & \textbf{4{,}3169} & \textbf{1\,581\,515{,}56} & 0{,}7504 & 0{,}8541 & \multirow{2}{*}{49 / 569} \\
+ & MC-FCM & 63 & 0{,}5864 & 4{,}0941 & 1\,116\,467{,}94 & \textbf{0{,}8336} & \textbf{0{,}9086} & \\
+\midrule
+\multirow{2}{*}{\textbf{ECOLI}}
+ & FCM    & 177 & \textbf{1{,}6546} & \textbf{1{,}2735} & 0{,}0480 & 0{,}7926 & 0{,}4970 & \multirow{2}{*}{146 / 336} \\
+ & MC-FCM & \textbf{138} & 2{,}2331 & 1{,}2562 & \textbf{0{,}0577} & \textbf{0{,}8106} & \textbf{0{,}6488} & \\
+\midrule
+\multirow{2}{*}{\textbf{HEART}}
+ & FCM    & 30 & \textbf{0{,}9800} & \textbf{1{,}7152} & \textbf{2\,866{,}64} & 0{,}5126 & 0{,}5842 & \multirow{2}{*}{2 / 303} \\
+ & MC-FCM & \textbf{29} & 0{,}9820 & 1{,}7105 & 2\,849{,}11 & \textbf{0{,}5149} & \textbf{0{,}5908} & \\
+\midrule
+\multirow{2}{*}{\textbf{RUSPINI}}
+ & FCM    & 10 & 0{,}3570 & 4{,}2438 & 24\,005{,}03 & 1{,}0000 & 1{,}0000 & \multirow{2}{*}{0 / 75} \\
+ & MC-FCM & 11 & 0{,}3570 & 4{,}2438 & 24\,005{,}03 & 1{,}0000 & 1{,}0000 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Từ Bảng~\ref{tab:m2-all6}, có thể rút ra ba nhận xét định lượng quan trọng:
 \begin{itemize}
-    \item Bảng so sánh 5 độ đo khi thay đổi chế độ chuẩn hóa (\texttt{none}, \texttt{minmax}, \texttt{zscore}) trên IRIS / WINE / WDBC.
-    \item Kiểm tra độ chính xác và tốc độ của \texttt{parse\_csv\_text} trên các định dạng CSV/TSV/khoảng trắng khác nhau (gồm cả tệp \texttt{sample\_data.csv} và các tệp lỗi).
-    \item Bảng phân tích tham số $\alpha$ tối ưu cho \textbf{DB} vs tối ưu cho \textbf{MA} (đối chiếu kịch bản iii và iv trong Mục 4 bài báo \cite{khang2020mcfcm}).
+    \item \textbf{Cải thiện nhất quán độ chính xác phân cụm:} MC-FCM cải thiện đồng thời cả RI và MA trên 5/5 bộ UCI và đạt tuyệt đối $1{,}0000$ trên RUSPINI. Đáng chú ý nhất là trên \textbf{ECOLI} ($C=8$, lệch lớp $71{,}5\times$), MC-FCM tăng MA từ $49{,}70\%$ lên \textbf{$64{,}88\%$ ($+15{,}18\%$)} và giảm số vòng lặp từ $177$ xuống còn $138$.
+    \item \textbf{Hiện tượng lạm phát RI khi số cụm lớn:} Trên ECOLI ($C=8$), FCM chỉ đạt $\text{MA} = 0{,}4970$ nhưng $\text{RI}$ vẫn ở mức $0{,}7926$ do số cặp khác lớp--khác cụm ($f_{00}$) chiếm tỷ trọng lớn. Điều này minh họa trực tiếp lý do cần đọc kết hợp RI và MA (Mục~\ref{sec:m2-metrics}).
+    \item \textbf{Độ nhạy thang đo của chỉ số PBM:} Do công thức PBM chứa bình phương khoảng cách cực đại giữa các tâm cụm ($D_C^2$), biên độ PBM thay đổi từ $0{,}0577$ (ECOLI, miền $[0, 1]$) lên tới hơn $1{,}1 \times 10^6$ (WDBC, miền $[0, 4254]$). Vì vậy PBM chỉ nên so sánh giữa các phân hoạch trên cùng một hệ quy chiếu dữ liệu.
 \end{itemize}
-\end{todobox}
+
+\subsection{Phân tích ảnh hưởng của chuẩn hóa dữ liệu tới 5 độ đo}
+Nhằm khảo sát tác động của thang đo thuộc tính lên chất lượng phân cụm MC-FCM và hành vi các độ đo, thực nghiệm so sánh ba chế độ \texttt{none}, \texttt{minmax} và \texttt{zscore} được thực hiện trên toàn bộ 5 bộ UCI (Bảng~\ref{tab:m2-norm} và Hình~\ref{fig:m2-norm}).
+
+\begin{table}[H]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\caption{Ảnh hưởng của chuẩn hóa dữ liệu tới 5 độ đo của MC-FCM trên 5 bộ UCI (\texttt{seed=42})}
+\label{tab:m2-norm}
+\begin{tabular}{L{1.6cm} L{1.5cm} C{1.35cm} C{1.85cm} C{2.2cm} C{1.25cm} C{1.25cm}}
+\toprule
+\textbf{Dataset} & \textbf{Chuẩn hóa} & \textbf{DB $\downarrow$} & \textbf{ASWC $\uparrow$} & \textbf{PBM $\uparrow$} & \textbf{RI $\uparrow$} & \textbf{MA $\uparrow$} \\
+\midrule
+\multirow{3}{*}{\textbf{IRIS}}
+ & \texttt{none}   & \textbf{0{,}6916} & \textbf{2{,}8770} & 22{,}8662 & 0{,}9124 & 0{,}9267 \\
+ & \texttt{minmax} & 0{,}7900 & 2{,}3345 & 0{,}8502  & \textbf{0{,}9195} & \textbf{0{,}9333} \\
+ & \texttt{zscore} & 0{,}8323 & 2{,}0822 & 7{,}9641  & 0{,}8415 & 0{,}8467 \\
+\midrule
+\multirow{3}{*}{\textbf{WINE}}
+ & \texttt{none}   & \textbf{0{,}5283} & \textbf{2{,}6032} & 440\,088{,}79 & 0{,}7321 & 0{,}7247 \\
+ & \texttt{minmax} & 1{,}3214 & 1{,}4760 & 0{,}2592  & 0{,}9014 & 0{,}9213 \\
+ & \texttt{zscore} & 1{,}4052 & 1{,}4372 & 5{,}2126  & \textbf{0{,}9074} & \textbf{0{,}9270} \\
+\midrule
+\multirow{3}{*}{\textbf{WDBC}}
+ & \texttt{none}   & \textbf{0{,}5864} & \textbf{4{,}0941} & 1\,116\,467{,}94 & \textbf{0{,}8336} & \textbf{0{,}9086} \\
+ & \texttt{minmax} & 1{,}2848 & 1{,}5344 & 0{,}3081  & 0{,}7356 & 0{,}8436 \\
+ & \texttt{zscore} & 1{,}4619 & 1{,}4598 & 11{,}3331 & 0{,}7430 & 0{,}8489 \\
+\midrule
+\multirow{3}{*}{\textbf{ECOLI}}
+ & \texttt{none}   & \textbf{2{,}2331} & 1{,}2562 & 0{,}0577  & 0{,}8106 & \textbf{0{,}6488} \\
+ & \texttt{minmax} & 2{,}4290 & 1{,}2271 & 0{,}0560  & 0{,}8068 & 0{,}6369 \\
+ & \texttt{zscore} & 2{,}5619 & 57\,541{,}55$^*$ & 14{,}3740 & \textbf{0{,}8165} & 0{,}6369 \\
+\midrule
+\multirow{3}{*}{\textbf{HEART}}
+ & \texttt{none}   & \textbf{0{,}9820} & \textbf{1{,}7105} & 2\,849{,}11 & 0{,}5149 & 0{,}5908 \\
+ & \texttt{minmax} & 1{,}8425 & 1{,}2926 & 0{,}4271  & 0{,}6657 & 0{,}7888 \\
+ & \texttt{zscore} & 2{,}1640 & 1{,}2142 & 2{,}6895  & \textbf{0{,}6894} & \textbf{0{,}8086} \\
+\bottomrule
+\multicolumn{7}{l}{\scriptsize $^*$ Xuất hiện cụm đơn lẻ ($N_k = 1 \Rightarrow a_i = 0$) làm $b_i / (a_i + 10^{-6})$ tăng đột biến.}
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth]{normalization_impact.png}
+\caption{Ảnh hưởng của chế độ chuẩn hóa dữ liệu tới độ chính xác MA và chỉ số Davies--Bouldin (DB) của MC-FCM trên 5 bộ UCI}
+\label{fig:m2-norm}
+\end{figure}
+
+Ba phát hiện thực nghiệm chính từ Bảng~\ref{tab:m2-norm} và Hình~\ref{fig:m2-norm}:
+\begin{enumerate}
+    \item \textbf{Chuẩn hóa cải thiện mạnh độ chính xác trên dữ liệu lệch thang đo:} Trên \textbf{WINE}, chuẩn hóa Z-Score giúp MA tăng từ $72{,}47\%$ lên \textbf{$92{,}70\%$ ($+20{,}23\%$)}, RI từ $0{,}7321$ lên $0{,}9074$. Trên \textbf{HEART}, MA tăng từ $59{,}08\%$ lên \textbf{$80{,}86\%$ ($+21{,}78\%$)}. Trên \textbf{IRIS}, chuẩn hóa Min-Max nâng kết quả lên $\text{MA} = 0{,}9333$ và $\text{RI} = 0{,}9195$.
+    \item \textbf{Cảnh báo khi so sánh DB giữa các không gian thang đo khác nhau:} Trên WINE và HEART chưa chuẩn hóa, một vài thuộc tính biên độ rất lớn (\texttt{Proline}, \texttt{chol}) chi phối khoảng cách Euclid khiến dữ liệu suy biến gần về 1 chiều --- làm DB có vẻ thấp ($0{,}53$ và $0{,}98$) nhưng thực tế bỏ qua 12 thuộc tính còn lại nên MA thấp. Sau chuẩn hóa, không gian 13 chiều cân bằng hơn nên DB tăng về mức thực tế ($1{,}41$ và $2{,}16$) trong khi độ chính xác MA tăng vượt trội.
+    \item \textbf{Giới hạn của ASWC khi xuất hiện cụm đơn lẻ:} Trên ECOLI chuẩn hóa Z-Score, khi có một cụm chỉ gồm $1$ phần tử ($a_i = 0$), công thức $S_i = b_i / (a_i + 10^{-6})$ làm ASWC vọt lên $57\,541{,}55$. Hiện tượng này minh họa thực tế lý do hệ thống cần đánh giá đồng thời nhiều chỉ số (DB, PBM, hoặc SWC chuẩn hóa trong $[-1, 1]$) \cite{vendramin2010validity}.
+\end{enumerate}
+
+\subsection{Kiểm định bầu chọn số cụm tối ưu \texorpdfstring{$k^*$}{k*} trên dữ liệu 2D Ruspini}
+Để kiểm chứng năng lực phát hiện số cụm tự nhiên của bộ độ đo nội tại, thực nghiệm chạy MC-FCM trên bộ dữ liệu 2D gốc Ruspini với $k \in \{2, 3, 4, 5, 6\}$ và tổng hợp kết quả bằng hàm \texttt{rank\_candidate\_partitions}.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\caption{Giá trị 5 độ đo nội tại theo số cụm ứng viên $k$ trên bộ dữ liệu Ruspini (1970)}
+\label{tab:m2-ruspini-k}
+\begin{tabular}{C{1.4cm} C{1.8cm} C{1.8cm} C{1.8cm} C{2.2cm} C{1.8cm}}
+\toprule
+\textbf{Số cụm $k$} & \textbf{DB $\downarrow$} & \textbf{ASWC $\uparrow$} & \textbf{SWC $\uparrow$} & \textbf{PBM $\uparrow$} & \textbf{VRC $\uparrow$} \\
+\midrule
+$k = 2$ & 0{,}7245 & 2{,}4884 & 0{,}5827 & 5\,848{,}23  & 126{,}68 \\
+$k = 3$ & 0{,}4832 & 3{,}2700 & 0{,}6414 & 8\,770{,}99  & 135{,}98 \\
+\rowcolor{green!8}
+$\mathbf{k = 4}$ & \textbf{0{,}3570} & \textbf{4{,}2438} & \textbf{0{,}7377} & \textbf{24\,005{,}03} & \textbf{425{,}33} \\
+$k = 5$ & 0{,}6478 & 3{,}4945 & 0{,}6182 & 17\,893{,}45 & 352{,}45 \\
+$k = 6$ & 0{,}8523 & 2{,}9175 & 0{,}5327 & 14\,623{,}56 & 292{,}53 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{ruspini_validity_k.png}
+\caption{Kiểm định trực quan trên dữ liệu 2D Ruspini: (a) phân hoạch 4 cụm tự nhiên với vòng bao cụm và 3 điểm cầu nối; (b) cả 4 đường cong độ đo nội tại đều đạt đỉnh đồng thời tại đúng $k^* = 4$}
+\label{fig:m2-ruspini}
+\end{figure}
+
+Như thể hiện ở Bảng~\ref{tab:m2-ruspini-k} và Hình~\ref{fig:m2-ruspini}, \textbf{toàn bộ 5/5 chỉ số nội tại (DB, ASWC, SWC, PBM, VRC) đều đồng thuận tuyệt đối bầu chọn đúng $k^* = 4$}, xác nhận độ chính xác của cả hệ thống độ đo trong Module 2 lẫn bộ giải phân cụm trong Module 1.

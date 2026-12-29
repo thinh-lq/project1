@@ -91,15 +91,15 @@ Mặc dù nhóm đã nỗ lực nghiên cứu, cài đặt và kiểm thử kỹ
 
 Phân cụm mờ \textit{Fuzzy C-Means} (FCM) là một trong những thuật toán học không giám sát phổ biến nhờ khả năng biểu diễn độ thuộc mềm của mỗi phần tử đối với nhiều cụm khác nhau. Tuy nhiên, thuật toán FCM chuẩn chỉ sử dụng một hệ số mờ hóa $m$ duy nhất cho toàn bộ tập dữ liệu, dẫn đến nhạy cảm với nhiễu, phần tử ngoại lai và các điểm nằm ở vùng ranh giới giữa các cụm.
 
-Trong đề tài Project 1 này, nhóm xây dựng hệ thống \textbf{MC-FCM Studio} nhằm cài đặt, tối ưu hóa và trực quan hóa thuật toán \textbf{MC-FCM} (\textit{Fuzzy C-Means Clustering Algorithm with Multiple Fuzzification Coefficients}) theo nghiên cứu của Khang và cộng sự (2020) \cite{khang2020mcfcm}, kết hợp hệ thống tiêu chí đánh giá hiệu năng phân cụm theo tổng quan của Vendramin và cộng sự (2010) \cite{vendramin2010validity}. Hệ thống được kiến trúc thành \textbf{3 module độc lập} giao tiếp thông qua hợp đồng dữ liệu chung (\texttt{modules/contracts.py}):
+Trong đề tài Project 1 này, nhóm xây dựng hệ thống \textbf{MC-FCM Studio} nhằm cài đặt, tối ưu hóa và trực quan hóa thuật toán phân cụm mờ đa hệ số mờ hóa \textbf{MC-FCM} (\textit{Fuzzy C-Means Clustering Algorithm with Multiple Fuzzification Coefficients}) \cite{khang2020mcfcm}, kết hợp hệ thống tiêu chí đánh giá hiệu năng phân cụm chuẩn quốc tế \cite{vendramin2010validity}. Hệ thống được kiến trúc thành \textbf{3 module độc lập} giao tiếp thông qua hợp đồng dữ liệu chung (\texttt{modules/contracts.py}):
 
 \begin{itemize}
     \item \textbf{Module 1 (Lõi thuật toán \& Tiền xử lý):} Cài đặt và tối ưu hóa bước tính mật độ lân cận $\delta_i^*$, đa hệ số mờ hóa $m_i$, các thuật toán FCM, MC-FCM, FCMT2I (giảm kiểu Karnik--Mendel), cơ chế đa khởi tạo (\texttt{multi-start}), chuẩn hóa dữ liệu và chiếu PCA 2D.
-    \item \textbf{Module 2 (Dữ liệu \& Đánh giá hiệu năng):} Quản lý 5 bộ dữ liệu mẫu (3 bộ chuẩn UCI: IRIS, WINE, WDBC và 2 bộ 2D trực quan), xây dựng bộ đọc CSV/TXT/TSV tự động, cài đặt đầy đủ 5 độ đo (DB, ASWC, PBM, RI, MA) và hàm căn chỉnh nhãn tối ưu Hungarian.
-    \item \textbf{Module 3 (Giao diện Web \& Tích hợp):} Xây dựng máy chủ REST API và giao diện tương tác trực quan hỗ trợ nhập dữ liệu đa nguồn, so sánh trực tiếp FCM và MC-FCM trên cùng tâm khởi tạo, biểu diễn phân bố $m_i$, đường cong độ thuộc Hình 1 bài báo, đồ thị hội tụ hàm mục tiêu, chỉnh sửa $m_i$ thủ công và xuất kết quả CSV.
+    \item \textbf{Module 2 (Dữ liệu \& Đánh giá hiệu năng):} Quản lý 6 bộ dữ liệu chuẩn quốc tế (5 bộ UCI: IRIS, WINE, WDBC, ECOLI, HEART và bộ 2D kinh điển RUSPINI 1970), xây dựng bộ đọc \& làm sạch tệp CSV/TXT/TSV tự động, tách riêng 5 tệp độ đo (DB, ASWC, PBM, RI, MA) cùng các chỉ số mở rộng và hàm căn chỉnh nhãn tối ưu Hungarian.
+    \item \textbf{Module 3 (Giao diện Web \& Tích hợp):} Xây dựng máy chủ REST API và giao diện tương tác trực quan hỗ trợ nhập dữ liệu đa nguồn, so sánh trực tiếp FCM và MC-FCM trên cùng tâm khởi tạo, biểu diễn vòng bao cụm, phân bố $m_i$, đường cong độ thuộc $U$, đồ thị hội tụ hàm mục tiêu, chỉnh sửa $m_i$ thủ công và xuất kết quả CSV.
 \end{itemize}
 
-Kết quả kiểm thử tự động và thực nghiệm đối chiếu trên 3 bộ dữ liệu UCI (IRIS, WINE, WDBC) cho thấy thuật toán MC-FCM đạt độ chính xác phân cụm (RI và MA) vượt trội so với FCM chuẩn và FCMT2I, đồng thời tối ưu hóa bước tính $m_i$ giúp giảm độ phức tạp bộ nhớ từ $O(N^2 d)$ xuống $O(N^2)$ và tăng tốc khoảng $7\times$ trên bộ dữ liệu WDBC.
+Kết quả kiểm thử tự động và thực nghiệm đối chiếu trên 6 bộ dữ liệu chuẩn (5 bộ UCI và RUSPINI) cho thấy thuật toán MC-FCM đạt độ chính xác phân cụm (RI và MA) vượt trội so với FCM chuẩn và FCMT2I, đồng thời tối ưu hóa bước tính $m_i$ giúp giảm độ phức tạp bộ nhớ từ $O(N^2 d)$ xuống $O(N^2)$ và tăng tốc khoảng $7\times$ trên bộ dữ liệu WDBC.
 
 \noindent\textbf{Từ khóa:} Phân cụm mờ, Fuzzy C-Means, MC-FCM, đa hệ số mờ hóa, FCMT2I, tiêu chí đánh giá phân cụm, trực quan hóa dữ liệu.
 

@@ -32,7 +32,7 @@ Các điểm cuối API được liệt kê tại Bảng~\ref{tab:m3-api}. Khi n
 \midrule
 \texttt{GET} & \texttt{/} (tệp tĩnh) & Phục vụ giao diện HTML/CSS/JS & Nội bộ Module 3 \\
 \texttt{GET} & \texttt{/api/health} & Kiểm tra trạng thái máy chủ & Nội bộ Module 3 \\
-\texttt{GET} & \texttt{/api/datasets} & Liệt kê 5 bộ dữ liệu mẫu & Module 2\newline\footnotesize\texttt{list\_builtin\_datasets} \\
+\texttt{GET} & \texttt{/api/datasets} & Liệt kê 6 bộ dữ liệu chuẩn & Module 2\newline\footnotesize\texttt{list\_builtin\_datasets} \\
 \texttt{GET} & \texttt{/api/datasets/\{id\}} & Tải dữ liệu và tham số gợi ý của bộ mẫu & Module 2\newline\footnotesize\texttt{load\_builtin\_dataset} \\
 \texttt{POST} & \texttt{/api/parse-csv} & Phân tích nội dung tệp CSV/TXT/TSV tải lên & Module 2\newline\footnotesize\texttt{parse\_csv\_text} \\
 \texttt{POST} & \texttt{/api/cluster} & Chạy FCM, MC-FCM hoặc so sánh cả hai, trả về tọa độ 2D, $U$, $m_i$, độ đo & Module 1 \& Module 2 \\
@@ -46,7 +46,7 @@ Giao diện được bố cục hai cột: thanh điều khiển bên trái (nh�
 
 \subsection{Nhập liệu đa nguồn}
 \begin{itemize}
-    \item \textbf{Dữ liệu mẫu:} Chọn nhanh 5 bộ có sẵn (UCI và 2D demo) kèm nút \textit{``Áp dụng tham số khuyến nghị từ bài báo''}.
+    \item \textbf{Dữ liệu mẫu:} Chọn nhanh 6 bộ dữ liệu chuẩn có sẵn (5 bộ UCI và RUSPINI 2D) kèm nút \textit{``Áp dụng tham số khuyến nghị''}.
     \item \textbf{Tải tệp lên:} Khu vực kéo--thả hỗ trợ \texttt{.csv}, \texttt{.txt}, \texttt{.tsv}, \texttt{.data}; tùy chọn bật/tắt dòng tiêu đề và chọn cột nhãn tự động hoặc không có nhãn.
     \item \textbf{Nhập thủ công:} Nhập trực tiếp tọa độ trong bảng hoặc click trực tiếp lên biểu đồ 2D để thêm điểm dữ liệu mới và quan sát tức thời ảnh hưởng của nhiễu/điểm biên.
 \end{itemize}

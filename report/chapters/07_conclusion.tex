@@ -9,7 +9,8 @@ Sau quá trình nghiên cứu và triển khai đề tài Project 1, nhóm đã 
 \begin{enumerate}
     \item \textbf{Nắm vững và hệ thống hóa lý thuyết:} Làm rõ bản chất toán học và mối liên hệ giữa FCM chuẩn \cite{bezdek1984fcm}, FCMT2I \cite{hwang2007it2fcm}, thuật toán MC-FCM \cite{khang2020mcfcm} và hệ thống tiêu chí đánh giá của Vendramin và cộng sự \cite{vendramin2010validity}.
     \item \textbf{Hoàn thiện kiến trúc 3 module độc lập:} Tách biệt rõ ràng lõi thuật toán (Module 1), dữ liệu \& độ đo (Module 2) và giao diện web \& REST API (Module 3) thông qua hợp đồng dữ liệu \texttt{modules/contracts.py}, cho phép làm việc song song và kiểm thử độc lập hoàn toàn.
-    \item \textbf{Tối ưu hóa thuật toán và xác nhận thực nghiệm:} Bước tính mật độ $\delta_i^*$ và $m_i$ đạt đúng độ phức tạp $O(N^2)$ (tăng tốc khoảng $7\times$ trên WDBC); bổ sung thuật toán đối chứng FCMT2I và cơ chế đa khởi tạo \texttt{run\_multistart}; kết quả độ chính xác MA trên IRIS, WINE, WDBC bám sát số liệu của bài báo gốc.
+    \item \textbf{Tối ưu hóa thuật toán và xác nhận thực nghiệm (Module 1):} Bước tính mật độ $\delta_i^*$ và $m_i$ đạt đúng độ phức tạp $O(N^2)$ (tăng tốc khoảng $7\times$ trên WDBC); bổ sung thuật toán đối chứng FCMT2I và cơ chế đa khởi tạo \texttt{run\_multistart}; kết quả độ chính xác MA trên 5 bộ UCI bám sát số liệu của bài báo gốc.
+    \item \textbf{Hoàn thiện hệ thống dữ liệu và đánh giá hiệu năng (Module 2):} Tích hợp đầy đủ 6 bộ dữ liệu chuẩn quốc tế (5 bộ UCI: IRIS, WINE, WDBC, ECOLI, HEART cùng bộ 2D kinh điển Ruspini 1970), bộ làm sạch tệp CSV linh hoạt (xử lý BOM, lọc cột ID, điền giá trị khuyết trung vị) và 5 tệp độ đo độc lập đối chiếu khớp \texttt{scikit-learn} tới sai số $< 10^{-10}$.
     \item \textbf{Xây dựng phần mềm trực quan hóa chạy ngay:} Giao diện web gọn nhẹ, không phụ thuộc framework bên ngoài, hỗ trợ nhập liệu đa nguồn, so sánh công bằng FCM vs MC-FCM trên cùng tâm khởi tạo $V^{(0)}$, tùy chỉnh $m_i$ thủ công và xuất báo cáo CSV.
 \end{enumerate}
 
@@ -17,12 +18,12 @@ Sau quá trình nghiên cứu và triển khai đề tài Project 1, nhóm đã 
 \begin{itemize}
     \item \textbf{Độ phức tạp bộ nhớ $O(N^2)$:} Do cần lưu ma trận khoảng cách cặp $\delta_{ij}$ để tính mật độ $\delta_i^*$, phiên bản hiện tại phù hợp với dữ liệu quy mô vừa và nhỏ (vài nghìn mẫu); với dữ liệu rất lớn cần áp dụng chia khối hoặc cấu trúc tìm láng giềng xấp xỉ.
     \item \textbf{Chưa có chức năng tự động dò tham số tối ưu:} Người dùng hiện vẫn chọn $(m_L, m_U, \alpha)$ thủ công hoặc dùng bộ tham số khuyến nghị.
-    \item \textbf{Phạm vi dữ liệu và giao diện đối chứng:} Kho dữ liệu mẫu hiện có 3/5 bộ UCI trong bài báo (chưa tích hợp sẵn ECOLI và HEART), và API/giao diện web chưa kết nối trực tiếp chế độ chạy so sánh thêm với \texttt{run\_fcmt2i} hoặc \texttt{run\_multistart} từ Module 1.
+    \item \textbf{Giao diện đối chứng mở rộng:} API và giao diện web hiện tập trung so sánh trực tiếp FCM chuẩn với MC-FCM, chưa kết nối trực tiếp chế độ chạy đối chứng thêm với \texttt{run\_fcmt2i} hoặc \texttt{run\_multistart} từ Module 1.
 \end{itemize}
 
 \section{Hướng phát triển trong tương lai}
 \begin{itemize}
     \item \textbf{Áp dụng tập mờ loại 2 đại số gia tử:} Thay thế bước tính $m_i$ dựa trên heuristic mật độ bằng tập mờ loại 2 đại số gia tử (\textit{hedge algebraic type-2 fuzzy sets}) theo đúng định hướng mở rộng ở Mục 5 bài báo \cite{khang2020mcfcm,khang2010ha}.
-    \item \textbf{Mở rộng bộ dữ liệu và tích hợp đầy đủ Module 1 lên UI:} Bổ sung ECOLI, HEART (UCI) vào Module 2 và mở thêm tùy chọn chạy đối chứng FCMT2I, \texttt{multi-start} cùng tự động tìm $(m_L, m_U, \alpha)$ tối ưu trên giao diện Module 3.
+    \item \textbf{Tích hợp đầy đủ Module 1 và đánh giá nâng cao lên UI:} Mở thêm tùy chọn chạy đối chứng FCMT2I, \texttt{multi-start}, hiển thị thêm các độ đo mở rộng (SWC, VRC, ARI, Jaccard, PC/PE) và tự động tìm $(m_L, m_U, \alpha)$ tối ưu trên giao diện Module 3.
     \item \textbf{Tối ưu hóa cho dữ liệu lớn:} Áp dụng tính khoảng cách theo lô (\textit{mini-batch}) hoặc cấu trúc chỉ mục không gian (KD-Tree / Ball-Tree / ANN) để giảm chi phí tính $\delta_i^*$.
 \end{itemize}

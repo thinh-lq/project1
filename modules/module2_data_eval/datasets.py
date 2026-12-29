@@ -1,7 +1,7 @@
 """
-Module 2 — Phần 1: Quản lý bộ dữ liệu chuẩn (đầy đủ 5 bộ UCI theo Bảng 1 bài báo MC-FCM,
-bộ Ruspini 1970 theo Hình 1-3 bài báo Vendramin 2010, và các bộ dữ liệu 2D / thực tế),
-cùng bộ đọc & làm sạch file CSV/TXT/TSV đầu vào và thống kê chất lượng dữ liệu.
+Module 2 — Phần 1: Quản lý 6 bộ dữ liệu chuẩn quốc tế (5 bộ UCI: IRIS, WINE, WDBC,
+ECOLI, HEART và bộ 2D kinh điển RUSPINI 1970), cùng bộ đọc & làm sạch tệp CSV/TXT/TSV
+đầu vào và thống kê chất lượng dữ liệu.
 """
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ from __future__ import annotations
 import csv
 import io
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, List, Optional, Set
 import numpy as np
 from sklearn.datasets import load_breast_cancer, load_iris, load_wine
 
@@ -30,154 +30,15 @@ ID_HEADER_KEYWORDS: Set[str] = {
 
 
 # ---------------------------------------------------------------------------
-# 1. Các bộ dữ liệu tích hợp sẵn (Built-in Benchmark & Demo Datasets)
+# 1. Sáu bộ dữ liệu chuẩn quốc tế tích hợp sẵn (5 UCI + RUSPINI 1970)
 # ---------------------------------------------------------------------------
-
-def _make_synthetic_multi_density() -> Dict[str, Any]:
-    """
-    Bộ 2D Đa mật độ + Nhiễu biên (194 mẫu, 3 cụm):
-    - Cụm 0 & Cụm 2: mật độ rất cao, bán kính nhỏ (lõi đặc -> m_i nhỏ).
-    - Cụm 1: phân tán rộng, mật độ thấp + có điểm ngoại lai ở rìa phải (-> m_i lớn).
-    Thể hiện rõ ưu thế của MC-FCM so với FCM chuẩn trên cả 5 độ đo và tốc độ hội tụ.
-    """
-    rng = np.random.default_rng(42)
-    c0 = rng.normal(loc=[1.8, 2.2], scale=0.30, size=(45, 2))
-    c1 = rng.normal(loc=[5.2, 3.8], scale=1.28, size=(100, 2))
-    c2 = rng.normal(loc=[2.2, 5.8], scale=0.34, size=(45, 2))
-    outliers = np.array([[8.8, 3.9], [8.5, 5.4], [8.6, 2.2], [7.9, 6.6]])
-
-    X = np.vstack([c0, c1, c2, outliers])
-    y = np.concatenate([
-        np.zeros(len(c0), dtype=int),
-        np.ones(len(c1), dtype=int),
-        np.full(len(c2), 2, dtype=int),
-        np.ones(len(outliers), dtype=int),
-    ])
-    return {
-        "id": "synthetic_2d",
-        "name": "2D Đa mật độ + Nhiễu biên (Demo trực quan MC-FCM)",
-        "description": "194 mẫu 2D, 3 cụm (2 cụm lõi đặc + 1 cụm phân tán rộng + điểm nhiễu) — MC-FCM vượt FCM trên cả 5 độ đo.",
-        "X": X,
-        "y": y,
-        "feature_names": ["X1", "X2"],
-        "default_c": 3,
-        "recommended_params": {"m": 2.0, "m_L": 1.15, "m_U": 6.0, "alpha": 1.4},
-    }
-
-
-def _make_synthetic_imbalanced() -> Dict[str, Any]:
-    """Bộ 2D minh họa trực tiếp phân tích vùng biên mờ ở Hình 2 bài báo MC-FCM."""
-    rng = np.random.default_rng(7)
-    c0 = rng.normal(loc=[2.0, 4.0], scale=0.35, size=(45, 2))
-    c1 = rng.normal(loc=[5.6, 4.0], scale=1.25, size=(95, 2))
-    X = np.vstack([c0, c1])
-    y = np.concatenate([np.zeros(len(c0), dtype=int), np.ones(len(c1), dtype=int)])
-    return {
-        "id": "synthetic_fig2",
-        "name": "2D Cụm lệch bán kính (Minh họa Hình 2 bài báo)",
-        "description": "140 mẫu 2D, 2 cụm có bán kính chênh lệch rõ rệt — tái hiện bài toán ranh giới cụm ở Hình 2.",
-        "X": X,
-        "y": y,
-        "feature_names": ["X1", "X2"],
-        "default_c": 2,
-        "recommended_params": {"m": 2.0, "m_L": 1.2, "m_U": 6.0, "alpha": 1.5},
-    }
-
-
-def _load_ruspini() -> Dict[str, Any]:
-    """
-    Bộ dữ liệu kinh điển Ruspini (1970) — xuất hiện tại Hình 1, 2, 3 trong bài báo
-    Vendramin, Campello & Hruschka (2010): 75 điểm 2D chia thành 4 cụm tự nhiên.
-    """
-    path = DATA_DIR / "ruspini.csv"
-    rows = [ln.strip().split(",") for ln in path.read_text(encoding="utf-8").splitlines()[1:] if ln.strip()]
-    X = np.array([[float(r[1]), float(r[2])] for r in rows], dtype=float)
-    # 4 cụm chuẩn của Ruspini (1970): 20, 23, 17, 15 phần tử
-    y = np.array([0] * 20 + [1] * 23 + [2] * 17 + [3] * 15, dtype=int)
-    return {
-        "id": "ruspini",
-        "name": "RUSPINI 1970 (2D Kinh điển - Hình 1–3 bài Vendramin)",
-        "description": "75 mẫu 2D, 4 cụm tự nhiên (Ruspini, 1970) — bộ benchmark nổi tiếng nhất lịch sử phân cụm mờ.",
-        "X": X,
-        "y": y,
-        "feature_names": ["x", "y"],
-        "default_c": 4,
-        "recommended_params": {"m": 2.0, "m_L": 1.2, "m_U": 4.5, "alpha": 1.2},
-    }
-
-
-def _load_ecoli() -> Dict[str, Any]:
-    """Bộ ECOLI từ UCI (Bảng 1 & Bảng 2 bài báo MC-FCM): 336 mẫu, 7 thuộc tính, 8 lớp."""
-    path = DATA_DIR / "ecoli.data"
-    rows = [ln.split() for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
-    X = np.array([[float(v) for v in r[1:8]] for r in rows], dtype=float)
-    raw_labels = [r[8] for r in rows]
-    classes = sorted(set(raw_labels))
-    cls_map = {c: i for i, c in enumerate(classes)}
-    y = np.array([cls_map[c] for c in raw_labels], dtype=int)
-    return {
-        "id": "ecoli",
-        "name": "ECOLI (UCI - Bảng 2 bài báo)",
-        "description": "336 mẫu, 7 đặc trưng sinh học của 8 chủng vi khuẩn E. coli. Tham số bài báo: m_L = 5.5, m_U = 6.5, alpha = 0.1.",
-        "X": X,
-        "y": y,
-        "feature_names": ["mcg", "gvh", "lip", "chg", "aac", "alm1", "alm2"],
-        "default_c": 8,
-        "recommended_params": {"m": 2.0, "m_L": 5.5, "m_U": 6.5, "alpha": 0.1},
-    }
-
-
-def _load_heart() -> Dict[str, Any]:
-    """
-    Bộ HEART Cleveland từ UCI (Bảng 1 & Bảng 3 bài báo MC-FCM):
-    303 mẫu, 13 triệu chứng lâm sàng (6 ô khuyết '?' điền bằng trung vị cột), 2 lớp bệnh tim.
-    """
-    path = DATA_DIR / "heart_cleveland.data"
-    rows = [ln.strip().split(",") for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
-    X = np.array(
-        [[np.nan if v.strip() == "?" else float(v) for v in r[:13]] for r in rows],
-        dtype=float,
-    )
-    medians = np.nanmedian(X, axis=0)
-    nan_rows, nan_cols = np.where(np.isnan(X))
-    X[nan_rows, nan_cols] = medians[nan_cols]
-    # Cột 14: 0 = Không bệnh tim, 1..4 = Có bệnh tim (2 lớp theo Bảng 1 bài báo)
-    y = np.array([0 if int(float(r[13])) == 0 else 1 for r in rows], dtype=int)
-    return {
-        "id": "heart",
-        "name": "HEART Disease (UCI - Bảng 3 bài báo)",
-        "description": "303 bệnh nhân, 13 triệu chứng lâm sàng, 2 lớp chẩn đoán bệnh tim. Tham số bài báo: m_L = 1.1, m_U = 4.1, alpha = 1.7.",
-        "X": X,
-        "y": y,
-        "feature_names": [
-            "age", "sex", "cp", "trestbps", "chol", "fbs", "restecg",
-            "thalach", "exang", "oldpeak", "slope", "ca", "thal",
-        ],
-        "default_c": 2,
-        "recommended_params": {"m": 2.0, "m_L": 1.1, "m_U": 4.1, "alpha": 1.7},
-    }
-
-
-def _load_wdbc() -> Dict[str, Any]:
-    ds = load_breast_cancer()
-    return {
-        "id": "wdbc",
-        "name": "WDBC Breast Cancer (UCI - Bảng 4 bài báo)",
-        "description": "569 mẫu, 30 thuộc tính khối u vú, 2 lớp lành tính/ác tính. Tham số bài báo: m_L = 3.1, m_U = 9.1, alpha = 0.7.",
-        "X": np.asarray(ds.data, dtype=float),
-        "y": np.asarray(ds.target, dtype=int),
-        "feature_names": list(ds.feature_names),
-        "default_c": 2,
-        "recommended_params": {"m": 2.0, "m_L": 3.1, "m_U": 9.1, "alpha": 0.7},
-    }
-
 
 def _load_iris() -> Dict[str, Any]:
     ds = load_iris()
     return {
         "id": "iris",
-        "name": "IRIS (UCI - Bảng 5 bài báo)",
-        "description": "150 mẫu, 4 thuộc tính đài & cánh hoa, 3 loài hoa Iris. Tham số bài báo: m_L = 1.1, m_U = 9.1, alpha = 2.5.",
+        "name": "IRIS",
+        "description": "150 mẫu, 4 thuộc tính đài & cánh hoa, 3 loài hoa Iris (1 cụm tách biệt, 2 cụm giao thoa biên). Tham số gợi ý: m_L = 1.1, m_U = 9.1, alpha = 2.5.",
         "X": np.asarray(ds.data, dtype=float),
         "y": np.asarray(ds.target, dtype=int),
         "feature_names": list(ds.feature_names),
@@ -190,8 +51,8 @@ def _load_wine() -> Dict[str, Any]:
     ds = load_wine()
     return {
         "id": "wine",
-        "name": "WINE (UCI - Bảng 6 bài báo)",
-        "description": "178 mẫu, 13 thành phần hóa học, 3 loại rượu vang Ý. Tham số bài báo: m_L = 1.1, m_U = 6.1, alpha = 0.7.",
+        "name": "WINE",
+        "description": "178 mẫu, 13 thành phần hóa học, 3 loại rượu vang Ý (thang đo thuộc tính chênh lệch lớn). Tham số gợi ý: m_L = 1.1, m_U = 6.1, alpha = 0.7.",
         "X": np.asarray(ds.data, dtype=float),
         "y": np.asarray(ds.target, dtype=int),
         "feature_names": list(ds.feature_names),
@@ -200,55 +61,104 @@ def _load_wine() -> Dict[str, Any]:
     }
 
 
-def _make_customer_segmentation() -> Dict[str, Any]:
-    """
-    Bộ dữ liệu mô phỏng thực tế: Phân khúc khách hàng bán lẻ (210 khách hàng, 3 thuộc tính, 4 nhóm)
-    với mật độ các phân khúc khác nhau (nhóm Phổ thông rất đông & đặc, nhóm VIP thưa & trải rộng).
-    """
-    rng = np.random.default_rng(2026)
-    # Nhóm 0: Thu nhập thấp - Chi tiêu thấp (Tiết kiệm, 45 KH)
-    g0 = rng.normal(loc=[24.0, 22.0, 2.2], scale=[4.5, 5.0, 0.6], size=(45, 3))
-    # Nhóm 1: Thu nhập trung bình - Chi tiêu vừa (Phổ thông, đông & đặc, 80 KH)
-    g1 = rng.normal(loc=[54.0, 50.0, 5.0], scale=[3.8, 4.0, 0.7], size=(80, 3))
-    # Nhóm 2: Thu nhập cao - Chi tiêu thấp (Tiềm năng cần kích cầu, 45 KH)
-    g2 = rng.normal(loc=[86.0, 24.0, 2.5], scale=[7.5, 6.0, 0.8], size=(45, 3))
-    # Nhóm 3: Thu nhập cao - Chi tiêu cao (VIP, thưa & biên độ rộng, 40 KH)
-    g3 = rng.normal(loc=[92.0, 83.0, 10.5], scale=[12.0, 9.5, 2.2], size=(40, 3))
-
-    X = np.clip(np.vstack([g0, g1, g2, g3]), 1.0, None)
-    y = np.concatenate([
-        np.zeros(len(g0), dtype=int),
-        np.ones(len(g1), dtype=int),
-        np.full(len(g2), 2, dtype=int),
-        np.full(len(g3), 3, dtype=int),
-    ])
+def _load_wdbc() -> Dict[str, Any]:
+    ds = load_breast_cancer()
     return {
-        "id": "customer_rfm",
-        "name": "Phân khúc khách hàng (3D Thực tiễn - 4 nhóm)",
-        "description": "210 khách hàng (Thu nhập k$, Điểm chi tiêu, Tần suất mua/tháng), 4 phân khúc mật độ khác nhau.",
-        "X": np.round(X, 2),
+        "id": "wdbc",
+        "name": "WDBC Breast Cancer",
+        "description": "569 mẫu, 30 thuộc tính khối u vú, 2 lớp lành tính/ác tính (số chiều và quy mô mẫu lớn). Tham số gợi ý: m_L = 3.1, m_U = 9.1, alpha = 0.7.",
+        "X": np.asarray(ds.data, dtype=float),
+        "y": np.asarray(ds.target, dtype=int),
+        "feature_names": list(ds.feature_names),
+        "default_c": 2,
+        "recommended_params": {"m": 2.0, "m_L": 3.1, "m_U": 9.1, "alpha": 0.7},
+    }
+
+
+def _load_ecoli() -> Dict[str, Any]:
+    """Bộ ECOLI từ UCI: 336 mẫu, 7 thuộc tính sinh học, 8 chủng vi khuẩn mất cân bằng mạnh."""
+    path = DATA_DIR / "ecoli.data"
+    rows = [ln.split() for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    X = np.array([[float(v) for v in r[1:8]] for r in rows], dtype=float)
+    raw_labels = [r[8] for r in rows]
+    classes = sorted(set(raw_labels))
+    cls_map = {c: i for i, c in enumerate(classes)}
+    y = np.array([cls_map[c] for c in raw_labels], dtype=int)
+    return {
+        "id": "ecoli",
+        "name": "ECOLI",
+        "description": "336 mẫu, 7 đặc trưng sinh học của 8 chủng vi khuẩn E. coli (số cụm lớn, mất cân bằng mật độ mạnh). Tham số gợi ý: m_L = 5.5, m_U = 6.5, alpha = 0.1.",
+        "X": X,
         "y": y,
-        "feature_names": ["Income_kUSD", "Spending_Score", "Monthly_Visits"],
+        "feature_names": ["mcg", "gvh", "lip", "chg", "aac", "alm1", "alm2"],
+        "default_c": 8,
+        "recommended_params": {"m": 2.0, "m_L": 5.5, "m_U": 6.5, "alpha": 0.1},
+    }
+
+
+def _load_heart() -> Dict[str, Any]:
+    """
+    Bộ HEART Cleveland từ UCI: 303 mẫu, 13 triệu chứng lâm sàng (6 ô khuyết '?'
+    được điền bằng trung vị cột), 2 lớp chẩn đoán bệnh tim.
+    """
+    path = DATA_DIR / "heart_cleveland.data"
+    rows = [ln.strip().split(",") for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    X = np.array(
+        [[np.nan if v.strip() == "?" else float(v) for v in r[:13]] for r in rows],
+        dtype=float,
+    )
+    medians = np.nanmedian(X, axis=0)
+    nan_rows, nan_cols = np.where(np.isnan(X))
+    X[nan_rows, nan_cols] = medians[nan_cols]
+    y = np.array([0 if int(float(r[13])) == 0 else 1 for r in rows], dtype=int)
+    return {
+        "id": "heart",
+        "name": "HEART Disease",
+        "description": "303 bệnh nhân, 13 triệu chứng lâm sàng, 2 lớp chẩn đoán bệnh tim (chứa giá trị khuyết và độ chồng lấn cao). Tham số gợi ý: m_L = 1.1, m_U = 4.1, alpha = 1.7.",
+        "X": X,
+        "y": y,
+        "feature_names": [
+            "age", "sex", "cp", "trestbps", "chol", "fbs", "restecg",
+            "thalach", "exang", "oldpeak", "slope", "ca", "thal",
+        ],
+        "default_c": 2,
+        "recommended_params": {"m": 2.0, "m_L": 1.1, "m_U": 4.1, "alpha": 1.7},
+    }
+
+
+def _load_ruspini() -> Dict[str, Any]:
+    """
+    Bộ dữ liệu kinh điển Ruspini (1970): 75 điểm 2D gốc chia thành 4 cụm tự nhiên
+    kèm 3 điểm cầu nối ở vùng ranh giới (trực quan hóa 2D nguyên bản không cần PCA).
+    """
+    path = DATA_DIR / "ruspini.csv"
+    rows = [ln.strip().split(",") for ln in path.read_text(encoding="utf-8").splitlines()[1:] if ln.strip()]
+    X = np.array([[float(r[1]), float(r[2])] for r in rows], dtype=float)
+    y = np.array([0] * 20 + [1] * 23 + [2] * 17 + [3] * 15, dtype=int)
+    return {
+        "id": "ruspini",
+        "name": "RUSPINI 1970",
+        "description": "75 mẫu 2D gốc, 4 cụm tự nhiên kèm điểm cầu nối — bộ chuẩn kinh điển lịch sử phân cụm mờ (không cần chiếu PCA).",
+        "X": X,
+        "y": y,
+        "feature_names": ["x", "y"],
         "default_c": 4,
-        "recommended_params": {"m": 2.0, "m_L": 1.2, "m_U": 5.5, "alpha": 1.3},
+        "recommended_params": {"m": 2.0, "m_L": 1.2, "m_U": 4.5, "alpha": 1.2},
     }
 
 
 DATASET_REGISTRY: Dict[str, Callable[[], Dict[str, Any]]] = {
-    "synthetic_2d": _make_synthetic_multi_density,
-    "synthetic_fig2": _make_synthetic_imbalanced,
-    "ruspini": _load_ruspini,
     "iris": _load_iris,
     "wine": _load_wine,
     "wdbc": _load_wdbc,
     "ecoli": _load_ecoli,
     "heart": _load_heart,
-    "customer_rfm": _make_customer_segmentation,
+    "ruspini": _load_ruspini,
 }
 
 
 def load_builtin_dataset(dataset_id: str) -> Dict[str, Any]:
-    """Tải bộ dữ liệu mẫu theo ID."""
+    """Tải bộ dữ liệu chuẩn theo ID."""
     loader = DATASET_REGISTRY.get(dataset_id)
     if loader is None:
         valid = ", ".join(DATASET_REGISTRY.keys())
@@ -257,7 +167,7 @@ def load_builtin_dataset(dataset_id: str) -> Dict[str, Any]:
 
 
 def list_builtin_datasets() -> List[Dict[str, Any]]:
-    """Liệt kê thông tin tóm tắt tất cả bộ dữ liệu tích hợp sẵn."""
+    """Liệt kê thông tin tóm tắt cả 6 bộ dữ liệu chuẩn tích hợp sẵn."""
     result = []
     for ds_id in DATASET_REGISTRY:
         d = load_builtin_dataset(ds_id)
@@ -308,7 +218,6 @@ def _detect_delimiter(lines: List[str]) -> str:
     if best_score > 1:
         return best_delim
 
-    # Fallback nếu dòng tiêu đề có độ dài hơi khác hoặc dùng khoảng trắng
     for delim in [",", ";", "\t"]:
         counts = [ln.count(delim) for ln in probe]
         if min(counts) >= 1:
@@ -341,8 +250,8 @@ def parse_csv_text(
     """
     Đọc và làm sạch dữ liệu CSV / TSV / chấm phẩy / khoảng trắng.
 
-    Tính năng nâng cao:
-    - Tự động xử lý UTF-8 BOM (file xuất từ Excel) và bỏ qua dòng chú thích (#, %).
+    Tính năng:
+    - Tự động xử lý UTF-8 BOM (tệp xuất từ Excel) và bỏ qua dòng chú thích (#, %).
     - Tự động nhận diện dấu phân cách và dòng tiêu đề (header).
     - Tự động loại bỏ cột mã định danh chuỗi (ví dụ: AAT_ECOLI) hoặc cột STT (rownames/id).
     - Tự động nhận diện cột nhãn (cả nhãn chữ lẫn nhãn số có tiêu đề 'label', 'class', 'target'...).
@@ -372,7 +281,6 @@ def parse_csv_text(
     if n_cols < 1:
         raise ValueError("Không tìm thấy cột dữ liệu nào.")
 
-    # Nhận diện dòng tiêu đề
     if has_header is None:
         row0_num = sum(_is_finite_float(c) for c in rows[0])
         row1_num = sum(_is_finite_float(c) for c in rows[1])
@@ -398,7 +306,6 @@ def parse_csv_text(
 
     n_rows = len(data_rows)
 
-    # Xác định cột nhãn
     explicit_no_label = (label_column == -1)
     detected_label_col: Optional[int] = None if explicit_no_label else label_column
 
@@ -406,13 +313,23 @@ def parse_csv_text(
         raise ValueError(f"Chỉ số cột nhãn ({detected_label_col}) nằm ngoài phạm vi 0..{n_cols - 1}.")
 
     if not explicit_no_label and detected_label_col is None and n_cols >= 2:
-        # Ưu tiên 1: Tên cột khớp từ khóa nhãn (hỗ trợ cả nhãn số 0, 1, 2)
+        headers_lower = [h.strip().lower() for h in headers]
+        has_x_coord = "x" in headers_lower
         for col_idx in reversed(range(n_cols)):
-            if headers[col_idx].strip().lower() in LABEL_HEADER_KEYWORDS:
+            h_low = headers_lower[col_idx]
+            if h_low in LABEL_HEADER_KEYWORDS:
+                # Tránh nhầm cột tọa độ 2D (x, y) thành cột nhãn lớp
+                if h_low == "y" and has_x_coord:
+                    continue
+                col_vals = [r[col_idx] for r in data_rows]
+                # Nếu cột khớp tên nhãn nhưng chứa toàn số liên tục nhiều giá trị khác nhau -> không phải nhãn
+                if all(_is_missing_or_float(v) for v in col_vals):
+                    n_unique = len(set(col_vals))
+                    if n_unique > min(20, max(2, int(0.4 * n_rows))):
+                        continue
                 detected_label_col = col_idx
                 break
 
-        # Ưu tiên 2: Cột cuối (hoặc cột đầu kiểu UCI wine) là chuỗi phân loại (số lớp < 50% số mẫu)
         if detected_label_col is None:
             for candidate in (n_cols - 1, 0):
                 col_vals = [r[candidate] for r in data_rows]
@@ -422,7 +339,6 @@ def parse_csv_text(
                         detected_label_col = candidate
                         break
 
-    # Phát hiện các cột ID / STT cần loại khỏi ma trận đặc trưng X
     excluded_id_cols: List[int] = []
     for col_idx in range(n_cols):
         if col_idx == detected_label_col:
@@ -434,7 +350,6 @@ def parse_csv_text(
             excluded_id_cols.append(col_idx)
             continue
 
-        # Cột chuỗi định danh duy nhất cho từng mẫu (ví dụ AAT_ECOLI ở cột 0)
         if not all(_is_missing_or_float(v) for v in col_vals):
             if h_lower in ID_HEADER_KEYWORDS or len(set(col_vals)) > int(0.7 * n_rows):
                 excluded_id_cols.append(col_idx)
@@ -467,7 +382,6 @@ def parse_csv_text(
         if detected_label_col is not None:
             y_raw.append(r[detected_label_col].strip())
 
-    # Xử lý giá trị khuyết (NaN) bằng trung vị của từng cột
     nan_mask = np.isnan(X_mat)
     imputed_count = int(np.sum(nan_mask))
     if imputed_count > 0:
@@ -514,9 +428,7 @@ def summarize_dataset(
     y: Optional[np.ndarray] = None,
     feature_names: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
-    """
-    Thống kê chất lượng & đặc trưng dữ liệu (phục vụ kiểm tra dữ liệu và báo cáo thực nghiệm).
-    """
+    """Thống kê chất lượng & đặc trưng dữ liệu."""
     X_arr = np.asarray(X, dtype=float)
     if X_arr.ndim != 2 or X_arr.shape[0] == 0:
         raise ValueError("X phải là ma trận 2 chiều khác rỗng.")

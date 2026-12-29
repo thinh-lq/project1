@@ -1,42 +1,44 @@
 % ==============================================================================
-% Chương 1: Mở đầu & Tổng quan đề tài (Dùng chung — cả nhóm thống nhất)
+% Chương 1: Giới thiệu đề tài (Dùng chung — đã biên tập lại văn phong khoa học)
 % ==============================================================================
 \chapter{Giới thiệu đề tài}
 \label{chap:intro}
 
 \section{Đặt vấn đề và lý do chọn đề tài}
-Phân cụm dữ liệu (\textit{data clustering}) là một bài toán nền tảng trong học máy không giám sát và khai phá dữ liệu, với mục tiêu nhóm các phần tử tương đồng vào cùng một cụm và tách biệt các phần tử khác nhau sang các cụm khác nhau \cite{everitt2011cluster}. Trong thực tế, nhiều tập dữ liệu chứa thông tin không chắc chắn, các điểm nằm ở vùng chồng lấp hoặc biên giữa hai cụm, khiến các phương pháp phân cụm cứng (như $k$-means) khó biểu diễn chính xác mức độ thuộc về từng cụm của mỗi phần tử.
+Phân cụm dữ liệu (\textit{data clustering}) là một trong những bài toán nền tảng của học máy không giám sát và khai phá dữ liệu, hướng tới việc tổ chức một tập dữ liệu gồm $N$ đối tượng thành $C$ nhóm sao cho các phần tử trong cùng một cụm có mức độ tương đồng cao, trong khi các phần tử thuộc những cụm khác nhau có sự phân biệt rõ rệt \cite{everitt2011cluster}. Trong nhiều bài toán thực tế, dữ liệu thường tồn tại tính không chắc chắn, nhiễu hoặc các điểm nằm ở vùng chồng lấp giữa hai hay nhiều lớp. Khi đó, các phương pháp phân cụm cứng (như $k$-means) chỉ gán mỗi phần tử vào duy nhất một cụm, khó phản ánh đầy đủ mức độ liên hệ mờ giữa phần tử đó với các cụm lân cận.
 
-Thuật toán phân cụm mờ \textit{Fuzzy C-Means} (FCM) do Bezdek và cộng sự đề xuất năm 1984 \cite{bezdek1984fcm} giải quyết vấn đề này bằng cách cho phép mỗi điểm dữ liệu $X_i$ thuộc về nhiều cụm đồng thời với độ thuộc $U(i,k) \in [0, 1]$ thỏa mãn $\sum_{k=1}^{C} U(i,k) = 1$. Tuy nhiên, FCM chuẩn sử dụng \textbf{một hệ số mờ hóa $m$ duy nhất} cho toàn bộ tập dữ liệu, dẫn đến ba hạn chế lớn \cite{khang2020mcfcm}:
+Nhằm khắc phục giới hạn nêu trên, thuật toán phân cụm mờ \textit{Fuzzy C-Means} (FCM) do Bezdek và cộng sự đề xuất năm 1984 \cite{bezdek1984fcm} mở rộng không gian gán nhãn sang ma trận độ thuộc $U = [U(i,k)]_{N \times C}$ với $U(i,k) \in [0, 1]$ và điều kiện chuẩn hóa $\sum_{k=1}^{C} U(i,k) = 1$. Mặc dù đã được ứng dụng rộng rãi, thuật toán FCM chuẩn chỉ sử dụng một hệ số mờ hóa $m$ cố định chung cho toàn bộ tập dữ liệu, dẫn đến một số hạn chế đáng kể \cite{khang2020mcfcm}:
 \begin{enumerate}
-    \item Nhạy cảm với nhiễu và các phần tử ngoại lai (\textit{outliers});
-    \item Độ chính xác giảm với các điểm nằm ở vùng ranh giới giữa các cụm;
-    \item Thiếu tiêu chí rõ ràng để lựa chọn giá trị $m$ phù hợp cho từng tập dữ liệu.
+    \item Dễ chịu tác động của nhiễu và các phần tử ngoại lai (\textit{outliers});
+    \item Hiệu quả phân cụm suy giảm đối với các phần tử nằm ở vùng ranh giới giữa các cụm;
+    \item Thiếu cơ sở định lượng tường minh để lựa chọn giá trị $m$ tối ưu cho từng tập dữ liệu cụ thể.
 \end{enumerate}
 
-Một hướng cải tiến tiêu biểu là thuật toán FCM loại 2 dạng khoảng \textbf{FCMT2I} \cite{hwang2007it2fcm}, nhưng thuật toán này phụ thuộc khoảng cách tới tâm cụm nên phải lặp lại bước giảm kiểu Karnik--Mendel ở mỗi vòng lặp, gây tốn chi phí tính toán. Nhằm khắc phục đồng thời các hạn chế trên, Khang và cộng sự (2020) \cite{khang2020mcfcm} đã đề xuất thuật toán \textbf{MC-FCM} gán riêng cho mỗi phần tử $X_i$ một hệ số mờ hóa $m_i \in [m_L, m_U]$ được tính \textit{một lần duy nhất} trước khi lặp dựa trên mật độ lân cận.
+Để giảm sự phụ thuộc vào một tham số $m$ duy nhất, Hwang và Rhee (2007) \cite{hwang2007it2fcm} đã đề xuất hướng tiếp cận tập mờ loại 2 dạng khoảng (\textbf{FCMT2I}). Tuy nhiên, do bậc mờ phụ thuộc trực tiếp vào khoảng cách tới các tâm cụm --- vốn thay đổi liên tục qua từng bước lặp --- thuật toán FCMT2I phải thực hiện thủ tục giảm kiểu Karnik--Mendel lặp lại ở mọi vòng lặp, làm gia tăng đáng kể chi phí tính toán.
 
-Xuất phát từ giá trị khoa học và tính ứng dụng của phương pháp này, nhóm chọn đề tài xây dựng phần mềm \textbf{MC-FCM Studio} nhằm nghiên cứu sâu lý thuyết, cài đặt chuẩn xác và tối ưu hóa thuật toán, đánh giá trên các bộ dữ liệu chuẩn theo hệ thống tiêu chí của Vendramin và cộng sự (2010) \cite{vendramin2010validity}, đồng thời trực quan hóa toàn bộ quá trình phân cụm trên giao diện web tương tác.
+Trước thực tiễn đó, đề tài kế thừa và triển khai thuật toán \textbf{MC-FCM} (\textit{Fuzzy C-Means Clustering Algorithm with Multiple Fuzzification Coefficients}) do \AdvisorTitle\ \AdvisorName\ --- giảng viên hướng dẫn trực tiếp của đề tài --- cùng các cộng sự công bố năm 2020 \cite{khang2020mcfcm}. Tư tưởng cốt lõi của phương pháp là gán cho mỗi phần tử dữ liệu $X_i$ một hệ số mờ hóa riêng $m_i \in [m_L, m_U]$, được xác định \emph{một lần duy nhất} trong pha tiền xử lý dựa trên mật độ lân cận cục bộ. Cách tiếp cận này đồng thời bảo toàn tính chất hội tụ của bài toán tối ưu Lagrange, cải thiện độ chính xác ở vùng biên/nhiễu và giảm chi phí tính toán so với FCMT2I.
+
+Xuất phát từ giá trị khoa học và nhu cầu thực nghiệm minh họa trực quan phương pháp nêu trên, nhóm thực hiện đề tài \textit{``Xây dựng hệ thống phân cụm mờ MC-FCM với đa hệ số mờ hóa''} (\textbf{MC-FCM Studio}). Hệ thống không chỉ hiện thực hóa và tối ưu hóa thuật toán lõi mà còn tích hợp bộ tiêu chí đánh giá chuẩn hóa theo tổng quan của Vendramin và cộng sự (2010) \cite{vendramin2010validity}, đồng thời cung cấp giao diện web tương tác phục vụ đối chứng và phân tích kết quả.
 
 \section{Mục tiêu đề tài}
-Đề tài hướng tới các mục tiêu cụ thể sau:
+Đề tài tập trung giải quyết bốn nhóm mục tiêu trọng tâm sau:
 \begin{itemize}
-    \item \textbf{Nghiên cứu lý thuyết:} Nắm vững cơ sở toán học của FCM chuẩn, FCMT2I, thuật toán MC-FCM và 5 độ đo hiệu năng phân cụm (DB, ASWC, PBM, RI, MA).
-    \item \textbf{Cài đặt và tối ưu hóa thuật toán:} Xây dựng lõi tính toán chính xác, ổn định số học, đạt đúng độ phức tạp $O(N^2)$ khi tính hệ số $m_i$, bổ sung đối chứng FCMT2I và cơ chế đa khởi tạo (\texttt{multi-start}).
-    \item \textbf{Quản lý dữ liệu và đánh giá định lượng:} Cung cấp 6 bộ dữ liệu chuẩn quốc tế (5 bộ UCI và bộ 2D kinh điển RUSPINI), bộ đọc \& làm sạch tệp CSV/TXT/TSV linh hoạt và tính toán chuẩn xác các độ đo nội tại/ngoại tại.
-    \item \textbf{Trực quan hóa tương tác:} Xây dựng ứng dụng web chạy cục bộ (\texttt{MC-FCM Studio}) giúp so sánh trực tiếp FCM và MC-FCM trên cùng tâm khởi tạo $V^{(0)}$, quan sát phân bố $m_i$, hàm mục tiêu hội tụ và ma trận độ thuộc $U$.
+    \item \textbf{Hệ thống hóa cơ sở lý thuyết:} Nghiên cứu đầy đủ mô hình toán học của FCM chuẩn, thuật toán đối chứng FCMT2I, thuật toán MC-FCM và cơ sở xây dựng năm tiêu chí đánh giá hiệu năng phân cụm (DB, ASWC, PBM, RI, MA).
+    \item \textbf{Cài đặt và tối ưu hóa thuật toán lõi:} Hiện thực chính xác các công thức cập nhật, đảm bảo tính ổn định số học khi $m_i \to 1^+$, tối ưu bước tính mật độ lân cận $\delta_i^*$ và hệ số $m_i$ về đúng độ phức tạp $O(N^2)$, đồng thời bổ sung thuật toán đối chứng FCMT2I và cơ chế đa khởi tạo (\texttt{multi-start}).
+    \item \textbf{Quản lý dữ liệu và đánh giá định lượng:} Cung cấp 6 bộ dữ liệu chuẩn quốc tế (5 bộ UCI: IRIS, WINE, WDBC, ECOLI, HEART và bộ 2D kinh điển RUSPINI 1970), hoàn thiện bộ đọc \& làm sạch tệp CSV/TXT/TSV linh hoạt và cài đặt chuẩn xác các độ đo nội tại, ngoại tại cùng phép căn chỉnh nhãn tối ưu Hungarian.
+    \item \textbf{Tích hợp và trực quan hóa tương tác:} Phát triển ứng dụng web cục bộ \textbf{MC-FCM Studio} cho phép so sánh công bằng FCM và MC-FCM trên cùng tâm khởi tạo $V^{(0)}$, quan sát ánh xạ mật độ $\delta_i^* \to m_i$, đường cong độ thuộc theo $m$, quá trình hội tụ hàm mục tiêu $J(U, V)$ và tùy chỉnh trực tiếp giá trị $m_i$ cho từng phần tử.
 \end{itemize}
 
-\section{Phạm vi và đối tượng nghiên cứu}
+\section{Đối tượng và phạm vi nghiên cứu}
 \begin{itemize}
-    \item \textbf{Đối tượng:} Dữ liệu dạng bảng số (ma trận thực $X \in \mathbb{R}^{N \times d}$) có hoặc không có nhãn lớp tham chiếu.
-    \item \textbf{Thuật toán cài đặt:} FCM chuẩn, MC-FCM (Công thức 4, 5, 7, 10 \cite{khang2020mcfcm}) và thuật toán đối chứng FCMT2I (giảm kiểu Karnik--Mendel \cite{hwang2007it2fcm,wu2007ekm}).
-    \item \textbf{Bộ dữ liệu thực nghiệm:} 6 bộ dữ liệu chuẩn quốc tế gồm 5 bộ UCI (IRIS, WINE, WDBC, ECOLI, HEART) và bộ 2D kinh điển RUSPINI (1970).
-    \item \textbf{Môi trường triển khai:} Python 3 (NumPy, SciPy, scikit-learn) cho backend và HTML/CSS/JavaScript thuần cho frontend (không phụ thuộc framework nặng).
+    \item \textbf{Đối tượng dữ liệu:} Dữ liệu dạng bảng số biểu diễn bởi ma trận thực $X \in \mathbb{R}^{N \times d}$ ($N \ge 2$, $d \ge 1$), áp dụng được cho cả hai kịch bản có nhãn lớp tham chiếu và không có nhãn.
+    \item \textbf{Thuật toán triển khai:} FCM chuẩn \cite{bezdek1984fcm}, MC-FCM \cite{khang2020mcfcm} và thuật toán đối chứng FCMT2I dựa trên giảm kiểu Karnik--Mendel \cite{hwang2007it2fcm,wu2007ekm}.
+    \item \textbf{Dữ liệu thực nghiệm:} 6 bộ dữ liệu chuẩn quốc tế gồm 5 bộ từ kho UCI \cite{uci2013repository} (IRIS, WINE, WDBC, ECOLI, HEART) và bộ 2D kinh điển RUSPINI (1970); riêng minh họa phân cụm 2D lệch kích thước trong Chương~\ref{chap:experiments} sử dụng thêm dữ liệu tổng hợp theo Hình~2 của công bố gốc \cite{khang2020mcfcm}.
+    \item \textbf{Môi trường và công nghệ:} Ngôn ngữ Python 3 (thư viện NumPy, SciPy, scikit-learn) cho tầng tính toán và máy chủ REST API cục bộ; HTML5, CSS3 và JavaScript thuần (kết hợp HTML5 Canvas) cho tầng giao diện nhằm đảm bảo hệ thống gọn nhẹ và dễ tái lập.
 \end{itemize}
 
-\section{Kiến trúc tổng thể và phân công 3 module}
-Nhằm giúp 3 thành viên làm việc song song, kiểm thử độc lập và tránh xung đột mã nguồn khi tích hợp trên Git, hệ thống được phân tách thành \textbf{3 module độc lập} giao tiếp thông qua hợp đồng dữ liệu chung tại \texttt{modules/contracts.py} (\texttt{ClusteringResult}, \texttt{DatasetBundle}, \texttt{MetricsResult}). Hình~\ref{fig:arch-3modules} minh họa sơ đồ kiến trúc tổng thể.
+\section{Kiến trúc tổng thể hệ thống theo 3 module}
+Nhằm đảm bảo tính mô-đun hóa cao và thuận lợi cho việc kiểm thử độc lập từng thành phần, hệ thống \textbf{MC-FCM Studio} được phân tách thành \textbf{ba module độc lập}, giao tiếp thông qua hợp đồng dữ liệu thống nhất định nghĩa tại \texttt{modules/contracts.py} gồm ba cấu trúc: \texttt{ClusteringResult}, \texttt{DatasetBundle} và \texttt{MetricsResult}. Hình~\ref{fig:arch-3modules} trình bày kiến trúc tổng thể của hệ thống.
 
 \begin{figure}[H]
 \centering
@@ -54,9 +56,9 @@ Nhằm giúp 3 thành viên làm việc song song, kiểm thử độc lập và
     },
     arrow/.style={-{Stealth[length=2.5mm]}, thick, color=black!75}
 ]
-    \node[box] (m1) {\textbf{Module 1 (Người 1)}\\Lõi thuật toán \& Tiền xử lý\\[3pt]\footnotesize\texttt{fuzzification.py}\\\texttt{fcm.py}\\\texttt{preprocessing.py}};
-    \node[box, right=of m1] (m2) {\textbf{Module 2 (Người 2)}\\Dữ liệu \& Đánh giá\\[3pt]\footnotesize\texttt{datasets.py}, \texttt{data/}\\\texttt{metrics/\{db..ma\}.py}\\\texttt{test\_module2.py}};
-    \node[box, right=of m2] (m3) {\textbf{Module 3 (Người 3)}\\Giao diện Web \& API\\[3pt]\footnotesize\texttt{server.py}\\\texttt{static/index,css,js}\\\texttt{run.py}};
+    \node[box] (m1) {\textbf{Module 1}\\Lõi thuật toán \& Tiền xử lý\\[3pt]\footnotesize\texttt{fuzzification.py}\\\texttt{fcm.py}\\\texttt{preprocessing.py}};
+    \node[box, right=of m1] (m2) {\textbf{Module 2}\\Dữ liệu \& Đánh giá\\[3pt]\footnotesize\texttt{datasets.py}, \texttt{data/}\\\texttt{metrics/\{db..ma\}.py}\\\texttt{test\_module2.py}};
+    \node[box, right=of m2] (m3) {\textbf{Module 3}\\Giao diện Web \& API\\[3pt]\footnotesize\texttt{server.py}\\\texttt{static/index,css,js}\\\texttt{run.py}};
 
     \node[contract, below=1.0cm of m2] (ct) {Hợp đồng dữ liệu chung: \texttt{modules/contracts.py} \\ \footnotesize (\texttt{ClusteringResult}, \texttt{DatasetBundle}, \texttt{MetricsResult})};
 
@@ -68,48 +70,45 @@ Nhằm giúp 3 thành viên làm việc song song, kiểm thử độc lập và
     \draw[arrow, dashed, color=accentgreen]
         ($(m3.north)+(-0.5,0)$) -- ++(0,0.45) -| node[pos=0.25, above, font=\scriptsize, fill=white, inner sep=1pt]{gọi API Module 2} (m2.north);
 \end{tikzpicture}
-\caption{Kiến trúc phân tách 3 module độc lập của hệ thống MC-FCM Studio}
+\caption{Kiến trúc phân tách ba module độc lập của hệ thống MC-FCM Studio}
 \label{fig:arch-3modules}
 \end{figure}
 
-Bảng~\ref{tab:work-allocation} tóm tắt phân công công việc tương ứng với từng module mã nguồn và từng chương trong báo cáo này.
+Chức năng và phạm vi kiểm thử của từng module được tổng hợp tại Bảng~\ref{tab:work-allocation}.
 
 \begin{table}[H]
 \centering
 \small
-\setlength{\tabcolsep}{4pt}
-\caption{Phân công công việc nhóm theo 3 module độc lập}
+\setlength{\tabcolsep}{5pt}
+\caption{Tổng quan kiến trúc ba module độc lập của hệ thống}
 \label{tab:work-allocation}
-\begin{tabular}{L{2.0cm} L{3.6cm} L{4.3cm} L{2.9cm} C{1.6cm}}
+\begin{tabular}{L{2.0cm} L{4.0cm} L{6.2cm} C{2.2cm}}
 \toprule
-\textbf{Thành viên} & \textbf{Thư mục code} & \textbf{Nhiệm vụ chính} & \textbf{File báo cáo} & \textbf{Kiểm thử} \\
+\textbf{Module} & \textbf{Phạm vi mã nguồn} & \textbf{Chức năng chính} & \textbf{Kiểm thử} \\
 \midrule
-Người 1\newline(\MemberOneID) & \texttt{modules/}\newline\texttt{module1\_algorithm/} &
-Cài đặt \& tối ưu FCM, MC-FCM, FCMT2I, \texttt{multi-start}, chuẩn hóa \& PCA 2D. &
-\texttt{03\_module1\_...}\newline\texttt{06a\_exp\_...} &
-8/8 test độc lập \\
+Module 1 & \texttt{modules/}\newline\texttt{module1\_algorithm/} &
+Cài đặt và tối ưu FCM, MC-FCM, FCMT2I, \texttt{multi-start}, chuẩn hóa và chiếu PCA 2D. &
+10/10 ca kiểm thử \\
 \midrule
-Người 2\newline(\MemberTwoID) & \texttt{modules/}\newline\texttt{module2\_data\_eval/} &
+Module 2 & \texttt{modules/}\newline\texttt{module2\_data\_eval/} &
 Quản lý 6 bộ dữ liệu chuẩn (5 UCI + RUSPINI), parser làm sạch CSV/TXT/TSV, 5 tệp độ đo DB/ASWC/PBM/RI/MA \& khớp nhãn Hungarian. &
-\texttt{04\_module2\_...}\newline\texttt{06b\_exp\_...} &
-4/4 test độc lập \\
+4/4 ca kiểm thử \\
 \midrule
-Người 3\newline(\MemberThreeID) & \texttt{modules/}\newline\texttt{module3\_web\_ui/}\newline\& \texttt{run.py} &
-Xây dựng REST API, giao diện trực quan hóa, chỉnh $m_i$ thủ công, xuất CSV và tích hợp hệ thống. &
-\texttt{05\_module3\_...}\newline\texttt{06c\_exp\_...} &
-HTTP API test \\
+Module 3 & \texttt{modules/}\newline\texttt{module3\_web\_ui/}\newline\& \texttt{run.py} &
+Thiết kế REST API, giao diện trực quan hóa, chỉnh sửa $m_i$ thủ công, xuất CSV và tích hợp hệ thống. &
+Kiểm thử HTTP API \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\section{Cấu trúc báo cáo}
-Phần còn lại của báo cáo được tổ chức như sau:
+\section{Bố cục báo cáo}
+Phần nội dung tiếp theo của báo cáo được tổ chức theo các chương như sau:
 \begin{itemize}
-    \item \textbf{Chương~\ref{chap:background} (Cơ sở lý thuyết):} Trình bày bài toán phân cụm mờ, thuật toán FCM chuẩn, FCMT2I, MC-FCM và các tiêu chí đánh giá phân cụm theo hai bài báo gốc.
-    \item \textbf{Chương~\ref{chap:module1} (Module 1 -- Thuật toán \& Tiền xử lý):} Phân tích thiết kế, tối ưu hóa số học, thuật toán FCMT2I và đa khởi tạo do Thành viên 1 phụ trách.
-    \item \textbf{Chương~\ref{chap:module2} (Module 2 -- Dữ liệu \& Đánh giá):} Trình bày quản lý dữ liệu, bộ đọc file CSV/TXT/TSV và cài đặt 5 độ đo hiệu năng do Thành viên 2 phụ trách.
-    \item \textbf{Chương~\ref{chap:module3} (Module 3 -- Giao diện Web \& Tích hợp):} Thiết kế kiến trúc REST API, giao diện tương tác và tích hợp hai module lõi do Thành viên 3 phụ trách.
-    \item \textbf{Chương~\ref{chap:experiments} (Thực nghiệm \& Đánh giá):} Tổng hợp kết quả kiểm thử và thực nghiệm tương ứng của cả 3 module.
-    \item \textbf{Chương~\ref{chap:conclusion} (Kết luận \& Hướng phát triển):} Tổng kết kết quả đạt được, hạn chế và hướng mở rộng.
-    \item \textbf{Phụ lục:} Hướng dẫn cài đặt, chạy phần mềm và quy trình kiểm thử tự động.
+    \item \textbf{Chương~\ref{chap:background} -- Cơ sở lý thuyết:} Hệ thống hóa bài toán phân cụm mờ, thuật toán FCM chuẩn, FCMT2I, MC-FCM và năm tiêu chí đánh giá chất lượng phân cụm từ hai công trình tham khảo chính.
+    \item \textbf{Chương~\ref{chap:module1} -- Module 1 (Thuật toán và tiền xử lý):} Trình bày thiết kế, các kỹ thuật tối ưu hóa số học, thuật toán đối chứng FCMT2I, đa khởi tạo và các đoạn mã nguồn trọng tâm của thuật toán.
+    \item \textbf{Chương~\ref{chap:module2} -- Module 2 (Dữ liệu và đánh giá hiệu năng):} Trình bày công tác tổ chức dữ liệu, bộ phân tích cú pháp tệp văn bản đầu vào, phương pháp cài đặt năm độ đo hiệu năng và cơ chế căn chỉnh nhãn Hungarian.
+    \item \textbf{Chương~\ref{chap:module3} -- Module 3 (Giao diện web và tích hợp hệ thống):} Mô tả kiến trúc dịch vụ REST API, thiết kế giao diện tương tác, cơ chế trực quan hóa và quy trình tích hợp hai module lõi.
+    \item \textbf{Chương~\ref{chap:experiments} -- Thực nghiệm, kiểm thử và đánh giá kết quả:} Báo cáo kết quả kiểm thử độc lập, thực nghiệm đối chiếu và nhận xét đánh giá tương ứng của cả ba module.
+    \item \textbf{Chương~\ref{chap:conclusion} -- Kết luận và hướng phát triển:} Tổng kết những kết quả đạt được, phân tích hạn chế hiện tại và đề xuất các hướng nghiên cứu mở rộng.
+    \item \textbf{Phụ lục:} Hướng dẫn thiết lập môi trường, khởi chạy ứng dụng và thực thi bộ kiểm thử tự động.
 \end{itemize}

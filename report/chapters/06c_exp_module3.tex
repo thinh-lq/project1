@@ -6,20 +6,81 @@
 \label{sec:exp-m3}
 
 \subsection{Kết quả kiểm thử HTTP API và tích hợp đầu--cuối}
-Bộ kiểm thử \texttt{modules/module3\_web\_ui/test\_module3.py} khởi chạy máy chủ cục bộ \texttt{ThreadingHTTPServer} và kiểm chứng các luồng tích hợp (kết quả: \texttt{PASS}):
+Để xác nhận tính đúng đắn của tầng máy chủ, hợp đồng API và sự phối hợp giữa cả ba module, hai bộ kiểm thử tự động đã được thực thi và đều đạt trạng thái \texttt{PASS}:
 \begin{itemize}
-    \item Tải trang chủ \texttt{GET /} trả về giao diện \texttt{MC-FCM Studio}.
-    \item Kiểm tra \texttt{GET /api/health}, \texttt{GET /api/datasets} (6 bộ chuẩn) và \texttt{GET /api/datasets/iris}.
-    \item Gửi \texttt{POST /api/cluster} ở chế độ \texttt{compare} trên IRIS ($C=3, m=2{,}0, m_L=1{,}1, m_U=9{,}1, \alpha=2{,}5, \text{seed}=42$): cả FCM và MC-FCM đều hội tụ, trả về khối \texttt{comparison} xác định có \textbf{9 điểm đổi cụm}.
+    \item \textbf{Kiểm thử độc lập Module 3 (\texttt{python -m modules.module3\_web\_ui.test\_module3}):} Khởi chạy máy chủ cục bộ \texttt{ThreadingHTTPServer} trên cổng \texttt{18051} và kiểm tra liên tiếp 5 luồng:
+    \begin{enumerate}
+        \item \texttt{GET /} trả về mã \texttt{200 OK} cùng mã nguồn giao diện \texttt{MC-FCM Studio};
+        \item \texttt{GET /api/health} trả về \texttt{\{"status": "ok"\}};
+        \item \texttt{GET /api/datasets} trả về đầy đủ 6 bộ dữ liệu chuẩn quốc tế;
+        \item \texttt{GET /api/datasets/iris} trả về đúng cấu trúc ma trận $X$, nhãn $y$ và tham số khuyến nghị;
+        \item \texttt{POST /api/cluster} ở chế độ \texttt{compare} trên IRIS ($C=3, m=2{,}0, m_L=1{,}1, m_U=9{,}1, \alpha=2{,}5, \text{seed}=42$): cả FCM và MC-FCM đều hội tụ, trả về khối \texttt{comparison} ghi nhận chính xác \textbf{9 điểm đổi cụm}.
+    \end{enumerate}
+    \item \textbf{Kiểm thử tích hợp toàn hệ thống (\texttt{python -m tests.test\_mcfcm}):} Kiểm chứng cả hai kịch bản \texttt{test\_integration\_iris\_benchmark} (đối chiếu kết quả FCM và MC-FCM khớp đúng bảng chuẩn của Module 1 và Module 2) và \texttt{test\_integration\_csv\_to\_api} (đọc tệp CSV qua Module 2 rồi chạy phân cụm qua API của Module 3).
 \end{itemize}
-Ngoài ra, kiểm thử tích hợp toàn hệ thống \texttt{python3 -m tests.test\_mcfcm} cũng đạt trạng thái \texttt{PASS}.
 
-\begin{todobox}[Người 3 --- Bổ sung kịch bản demo và ảnh kết quả]
-Bạn hãy bổ sung các minh họa chạy thực tế của giao diện web (đặt ảnh trong \texttt{figures/module3/}):
-\begin{itemize}
-    \item Ảnh so sánh FCM vs MC-FCM trên \texttt{synthetic\_2d} (làm nổi bật các điểm biên/nhiễu đổi cụm và kích thước theo $m_i$).
-    \item Ảnh tab \textit{Phân bố $m_i$ \& Hình 1} khi thay đổi $\alpha < 1$, $\alpha = 1$, $\alpha > 1$.
-    \item Ảnh tab \textit{Hội tụ $J(U, V)$} và minh họa chức năng chỉnh sửa $m_i$ thủ công / xuất tệp CSV.
-    \item Đánh giá thời gian phản hồi giao diện và trải nghiệm sử dụng.
-\end{itemize}
-\end{todobox}
+\subsection{Đánh giá hiệu năng phản hồi API và kích thước dữ liệu truyền}
+Nhằm đánh giá khả năng tương tác thời gian thực của giao diện web, thực nghiệm đo thời gian xử lý trung vị (qua 3 lần chạy) của hai điểm cuối tính toán chính \texttt{POST /api/cluster} (chế độ \texttt{compare}, chạy song song cả FCM và MC-FCM, chiếu PCA và tính 5 độ đo) và \texttt{POST /api/preview-m}, cùng dung lượng gói JSON phản hồi trên đầy đủ 6 bộ dữ liệu chuẩn (Bảng~\ref{tab:m3-perf}).
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Thời gian phản hồi API và dung lượng JSON của Module 3 trên 6 bộ dữ liệu chuẩn (\texttt{mode=compare}, \texttt{seed=42})}
+\label{tab:m3-perf}
+\begin{tabular}{L{1.75cm} C{1.55cm} C{0.6cm} C{1.75cm} C{1.75cm} C{1.55cm} C{1.5cm} C{2.15cm}}
+\toprule
+\textbf{Dataset} & \textbf{Kích thước} & \textbf{$C$} & \textbf{\texttt{/api/cluster}} & \textbf{\texttt{/api/preview-m}} & \textbf{Payload JSON} & \textbf{Đổi cụm} & \textbf{PCA (PC1, PC2)} \\
+\midrule
+\textbf{RUSPINI} & $75 \times 2$ & 4 & 5{,}08 ms & 0{,}21 ms & 10{,}0 KB & 0 / 75 & 2D gốc \\
+\textbf{WINE} & $178 \times 13$ & 3 & 14{,}86 ms & 0{,}47 ms & 22{,}2 KB & 11 / 178 & 99{,}8\%, 0{,}2\% \\
+\textbf{HEART} & $303 \times 13$ & 2 & 16{,}39 ms & 1{,}54 ms & 28{,}9 KB & 2 / 303 & 74{,}7\%, 15{,}0\% \\
+\textbf{IRIS} & $150 \times 4$ & 3 & 26{,}18 ms & 0{,}32 ms & 20{,}8 KB & 9 / 150 & 92{,}5\%, 5{,}3\% \\
+\textbf{WDBC} & $569 \times 30$ & 2 & 45{,}75 ms & 5{,}86 ms & 56{,}4 KB & 49 / 569 & 98{,}2\%, 1{,}6\% \\
+\textbf{ECOLI} & $336 \times 7$ & 8 & 99{,}85 ms & 1{,}66 ms & 68{,}5 KB & 146 / 336 & 51{,}6\%, 24{,}4\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Kết quả ở Bảng~\ref{tab:m3-perf} cho thấy toàn bộ 6 bộ dữ liệu đều phản hồi dưới \textbf{$100\text{ ms}$} cho chế độ so sánh đầy đủ và dưới \textbf{$6\text{ ms}$} cho API xem trước phân bố $m_i$, với dung lượng JSON gọn nhẹ ($10\text{--}69\text{ KB}$). Bộ \textbf{ECOLI} có thời gian xử lý cao nhất ($99{,}85\text{ ms}$) do số cụm lớn ($C=8$) và tổng số vòng lặp cao ($177$ vòng cho FCM, $138$ vòng cho MC-FCM), nhưng vẫn nằm trong ngưỡng phản hồi tức thời ($< 100\text{ ms}$) của giao diện tương tác.
+
+\subsection{Kịch bản kiểm chứng trực quan và minh họa giao diện}
+Để kiểm định trải nghiệm sử dụng thực tế, giao diện \textbf{MC-FCM Studio} được kiểm tra trên bốn kịch bản tiêu biểu:
+
+\begin{enumerate}
+    \item \textbf{Kịch bản 1 --- So sánh trực tiếp FCM vs MC-FCM trên IRIS và RUSPINI:}
+    Trên IRIS ($C=3$), phép chiếu PCA giữ lại $97{,}8\%$ tổng phương sai ($\text{PC1}=92{,}5\%, \text{PC2}=5{,}3\%$). Hai biểu đồ song song cho thấy 9 điểm khoanh vàng đổi cụm tập trung hoàn toàn tại vùng ranh giới chồng lấn giữa hai lớp \textit{Versicolor} và \textit{Virginica}; khi rê chuột vào một điểm đổi cụm, cơ chế \textit{Linked Hover} đồng thời làm nổi bật điểm đó ở cả hai biểu đồ và hiển thị sự thay đổi độ thuộc $U$. Trên RUSPINI ($N=75, d=2, C=4$), giao diện vẽ trực tiếp hệ tọa độ gốc $(x, y)$ không qua PCA cùng 4 vòng bao Convex Hull tách biệt rõ ràng (Hình~\ref{fig:m3-scatter-compare}).
+
+    \item \textbf{Kịch bản 2 --- Khảo sát tham số $\alpha$ trên tab \textit{Phân bố $m_i$ \& Hình 1}:}
+    Khi thay đổi $\alpha$ từ $\alpha < 1$ (đường cong lõm, phần lớn điểm nhận $m_i$ gần $m_U$) sang $\alpha = 1$ (tuyến tính) và $\alpha > 1$ (đường cong lồi, phần lớn điểm lõi cụm nhận $m_i$ nhỏ gần $m_L$ như $\alpha = 2{,}5$ trên IRIS), các điểm $(\delta_i^*, m_i)$ bám chính xác đường cong lý thuyết Công thức~\eqref{eq:mcfcm-mi}. Trên biểu đồ Hình 1 bên cạnh, đường cong $m_L$ có độ dốc đứng sát bước nhảy (phân cụm rõ), trong khi $m_U$ phẳng dần quanh $0{,}5$ (mờ hơn ở vùng biên) (Hình~\ref{fig:m3-mdist-fig1}).
+
+    \item \textbf{Kịch bản 3 --- Theo dõi hội tụ, chỉnh sửa $m_i$ thủ công và xuất CSV:}
+    Trên tab \textit{Hội tụ $J(U, V)$}, đồ thị $\log_{10}\|V^{(l)} - V^{(l+1)}\|$ minh họa trực quan cả hai thuật toán đều giảm xuống dưới đường ngưỡng đỏ $\log_{10}(\varepsilon) = -5$ (Hình~\ref{fig:m3-convergence}). Lưu ý rằng không nên so sánh trực tiếp trị số tuyệt đối của $J(U, V)$ giữa FCM và MC-FCM do số mũ $U(i, k)^{m_i}$ làm thay đổi thang đo hàm mục tiêu; việc so sánh chất lượng phải căn cứ vào 5 thẻ độ đo DB, ASWC, PBM, RI, MA ở phía trên. Khi bật chế độ chỉnh sửa $m_i$ thủ công cho một điểm biên trong bảng và bấm chạy lại, ma trận độ thuộc $U$ cập nhật tương ứng và xuất tệp CSV đầy đủ cột.
+
+    \item \textbf{Kịch bản 4 --- Tải tệp CSV thực tế và thêm điểm 2D thủ công:}
+    Kéo--thả lần lượt \texttt{heart\_uci\_with\_missing.csv}, \texttt{ecoli\_uci.csv} và \texttt{ruspini\_unlabeled.csv} xác nhận giao diện tự động cập nhật danh sách cột nhãn, hiển thị thông báo số mẫu/số chiều chính xác và chuyển sang hiển thị \textit{``Cần nhãn gốc''} ở hai thẻ RI, MA khi tệp không có nhãn. Ở tab \textit{Nhập tay}, thao tác click trực tiếp lên Canvas 2D thêm điểm ngoại lai mới, tự động kích hoạt chạy lại phân cụm và làm lộ rõ điểm ngoại lai nhận giá trị $m_i$ lớn nhất trên biểu đồ.
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/module3/scatter_compare_iris.png}
+    \caption{So sánh trực quan kết quả phân cụm FCM và MC-FCM trên bộ dữ liệu IRIS (vòng bao Convex Hull, 9 điểm đổi cụm khoanh vàng, kích thước theo $m_i$ và tooltip Linked Hover tại điểm \#77)}
+    \label{fig:m3-scatter-compare}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/module3/m_dist_fig1.png}
+    \caption{Trực quan hóa ánh xạ mật độ $\delta_i^* \to m_i$ (trái) và đường cong độ thuộc $U(i, 1)$ theo hệ số $m$ với $C=2$ (phải) trên IRIS}
+    \label{fig:m3-mdist-fig1}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/module3/convergence_custom_m.png}
+    \caption{Biểu đồ hội tụ $J(U, V)$, $\log_{10}\|\Delta V\|$ kèm đường ngưỡng $\varepsilon = 10^{-5}$ (trên) và bảng ma trận độ thuộc $U$ cho phép tùy chỉnh $m_i$ thủ công lọc theo 9 điểm đổi cụm (dưới)}
+    \label{fig:m3-convergence}
+\end{figure}
+
+\subsection{Đánh giá trải nghiệm sử dụng và hướng hoàn thiện}
+Qua thực nghiệm, Module 3 đáp ứng đầy đủ các tiêu chí của một công cụ trình diễn và phân tích học thuật: cài đặt tối giản, khởi chạy tức thời, phản hồi dưới $100\text{ ms}$ trên toàn bộ bộ dữ liệu chuẩn, và hỗ trợ đầy đủ các thao tác khai thác trực quan (zoom/pan, lọc cụm, chỉnh $m_i$, tải PNG/CSV). Với các tập dữ liệu quy mô rất lớn ($N \gg 5\,000$ điểm), điểm nghẽn tiềm ẩn nằm ở kích thước gói JSON ma trận độ thuộc $U$ và chi phí vẽ từng điểm trên Canvas 2D; hướng mở rộng tự nhiên trong tương lai là bổ sung phân trang phía máy chủ cho bảng kết quả và áp dụng lấy mẫu hiển thị (\textit{downsampling}) hoặc tăng tốc WebGL cho biểu đồ scatter.

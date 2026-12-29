@@ -5,7 +5,7 @@
 \chapter{Module 2: Dữ liệu và đánh giá hiệu năng}
 \label{chap:module2}
 
-\begin{todobox}[Người 2 (\MemberTwoName)]
+\begin{todobox}[Hoàn thiện nội dung Chương 4]
 Khung chương này đã được dựng chính xác theo mã nguồn \texttt{modules/module2\_data\_eval/}. Bạn hãy bổ sung: (1) giải thích chi tiết hơn các quyết định xử lý biên trong \texttt{datasets.py} và \texttt{metrics.py}; (2) mô tả phần mở rộng (nếu có, ví dụ thêm bộ dữ liệu ECOLI và HEART từ UCI); (3) hình ảnh/biểu đồ phân bố dữ liệu nếu cần (đặt trong \texttt{figures/module2/}).
 \end{todobox}
 
@@ -40,7 +40,7 @@ Hệ thống cung cấp sẵn 5 bộ dữ liệu thông qua hai hàm \texttt{lis
 \end{tabular}
 \end{table}
 
-\begin{todobox}[Người 2 --- Dữ liệu mở rộng]
+\begin{todobox}[Dữ liệu mở rộng]
 Nếu nhóm có bổ sung thêm 2 bộ dữ liệu \textbf{ECOLI} ($N=336, d=7, C=8$) và \textbf{HEART} ($N=303, d=13, C=2$) từ UCI \cite{uci2013repository} cho đủ 5 bộ trong Bảng 1 bài báo \cite{khang2020mcfcm}, hãy cập nhật thêm 2 dòng vào Bảng~\ref{tab:m2-datasets} và mô tả cách tải/làm sạch dữ liệu tại đây.
 \end{todobox}
 
@@ -69,6 +69,6 @@ Toàn bộ 5 độ đo được tính đồng thời thông qua hàm \texttt{eva
 \section{Căn chỉnh nhãn để so sánh hai phân hoạch}
 Do chỉ số nhãn cụm giữa FCM và MC-FCM có thể bị hoán vị (ví dụ cụm $0$ của FCM tương ứng cụm $2$ của MC-FCM), hàm \texttt{align\_and\_compare\_labels} xây dựng ma trận giao giữa hai phân hoạch và sử dụng thuật toán Hungarian để ánh xạ tối ưu nhãn của phân hoạch thứ hai theo phân hoạch tham chiếu. Nhờ vậy, hệ thống xác định chính xác danh sách chỉ số (\texttt{changed\_indices}), số lượng (\texttt{changed\_count}) và tỷ lệ điểm thực sự đổi cụm (\texttt{changed\_ratio}) để Module 3 đánh dấu trực quan trên biểu đồ.
 
-\begin{todobox}[Người 2 --- Đề xuất bổ sung phân tích]
+\begin{todobox}[Đề xuất bổ sung phân tích]
 Bạn có thể bổ sung thêm: (a) nhận xét về độ nhạy của từng độ đo nội tại (DB, ASWC, PBM) khi dữ liệu chưa chuẩn hóa so với đã chuẩn hóa; (b) trích đoạn mã nguồn tiêu biểu của \texttt{metrics.py}; (c) sơ đồ minh họa ma trận nhầm lẫn khi khớp nhãn Hungarian.
 \end{todobox}

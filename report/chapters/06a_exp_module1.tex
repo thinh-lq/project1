@@ -6,64 +6,120 @@
 \label{sec:exp-m1}
 
 \subsection{Kết quả kiểm thử đơn vị độc lập}
-Bộ kiểm thử \texttt{modules/module1\_algorithm/test\_module1.py} đã được mở rộng từ 3 lên \textbf{8 kịch bản kiểm thử độc lập} và toàn bộ đều đạt trạng thái \texttt{PASS}: kiểm tra khoảng cách cặp và mật độ $\delta_i^*$, tính hội tụ đơn điệu của $J(U,V)$, tính ổn định số học khi $m_i \to 1^+$ và dữ liệu quy mô lớn ($10^6$), tính suy biến FCMT2I/MC-FCM về FCM chuẩn khi $m_L = m_U$, cơ chế \texttt{run\_multistart}, nghịch đảo chuẩn hóa \textit{round-trip}, chiếu PCA 2D với các trường hợp biên (1D/2D/$n$D) và kiểm tra ngoại lệ đầu vào.
-
-\subsection{So sánh hiệu năng tính hệ số mờ hóa \texorpdfstring{$m_i$}{m\_i}}
-Trên bộ dữ liệu WDBC ($N=569, d=30$):
+Bộ kiểm thử đơn vị độc lập của Module 1 gồm \textbf{10 ca kiểm thử} và toàn bộ đều đạt trạng thái \texttt{PASS}, bao phủ các nội dung:
 \begin{itemize}
-    \item Cách cài đặt cũ (tensor 3D $O(N^2 d)$ và \texttt{np.sort}): \textbf{20{,}42 ms/lần}.
-    \item Cách cài đặt tối ưu (bộ nhớ $O(N^2)$ và \texttt{np.partition}): \textbf{2{,}91 ms/lần} (\textbf{nhanh hơn 7{,}03$\times$}).
+    \item Độ chính xác ma trận khoảng cách cặp (kể cả khi dịch chuyển tọa độ lớn bậc $10^6$) và tính đơn điệu của $\delta_i^* \to m_i$ theo tham số $\alpha$;
+    \item Tính hội tụ giảm đơn điệu của hàm mục tiêu $J(U, V)$ và tính nhất quán giữa nghiệm $(U, V)$, nhãn cụm và \texttt{final\_objective} (kể cả khi dừng sớm do chạm ngưỡng \texttt{max\_iter});
+    \item Tính ổn định số học ở các trường hợp biên: $m_i \to 1^+$, dữ liệu có thang đo chênh lệch lớn và điểm trùng khít tâm cụm ($D(i, k) = 0$);
+    \item Tính suy biến chính xác của FCMT2I và MC-FCM về FCM chuẩn khi $m_L = m_U$, cùng cơ chế đa khởi tạo (\texttt{multi-start});
+    \item Chuẩn hóa và nghịch đảo chuẩn hóa (\textit{round-trip}), chiếu PCA hai chiều trên các miền số chiều khác nhau và kiểm tra ngoại lệ đầu vào.
 \end{itemize}
 
-\subsection{Thực nghiệm đối chiếu FCM vs MC-FCM vs FCMT2I}
-Thử nghiệm được thực hiện với cùng tâm khởi tạo $V^{(0)}$ (\texttt{seed=42}) và các tham số $(m_L, m_U, \alpha)$ khuyến nghị từ Bảng 4--6 của bài báo Khang và cộng sự (2020) \cite{khang2020mcfcm}. Kết quả trình bày tại Bảng~\ref{tab:m1-benchmark}.
+\subsection{Đánh giá chi phí tiền tính đa hệ số mờ hóa \texorpdfstring{$m_i$}{m\_i}}
+Nhờ tránh cấp phát tensor ba chiều $(N, N, d)$ và thay sắp xếp toàn phần bằng \texttt{np.partition}, bước chọn láng giềng đạt độ phức tạp $O(N^2)$ theo thiết kế lý thuyết. Trên bộ dữ liệu lớn nhất trong thực nghiệm là \textbf{WDBC} ($N = 569, d = 30$), bộ nhớ đỉnh giảm từ $160{,}59$~MB xuống \textbf{$28{,}80$~MB} ($\approx 5{,}58\times$) so với cách cài đặt ngây thơ (tensor 3D + \texttt{np.sort}), trong khi thời gian tiền tính tương đương ($\approx 16{,}69$~ms so với $15{,}52$~ms, đo trung bình 20 lượt sau làm nóng) và chỉ thực hiện \emph{một lần duy nhất} trước vòng lặp chính.
+
+\subsection{Thực nghiệm đối chiếu FCM, MC-FCM và FCMT2I}
+Thử nghiệm được thực hiện trên cùng tập tâm khởi tạo ban đầu $V^{(0)}$ (\texttt{kmeans++}, \texttt{seed=42}, $\varepsilon = 10^{-5}$ chuẩn hóa theo \textit{scale} dữ liệu) với các bộ tham số $(m_L, m_U, \alpha)$ khuyến nghị từ Bảng~4--6 trong công bố của \AdvisorTitle\ \AdvisorName\ và cộng sự (2020) \cite{khang2020mcfcm}. Thời gian chạy được đo trung bình qua \textbf{5 lượt} sau 1 lượt làm nóng và dùng chung cùng một nguồn số liệu cho cả Bảng~\ref{tab:m1-benchmark} lẫn Hình~\ref{fig:m1-benchmark-chart}.
 
 \begin{table}[H]
 \centering
-\footnotesize
-\setlength{\tabcolsep}{3.5pt}
-\caption{Kết quả đối chiếu FCM, MC-FCM và FCMT2I trên 3 bộ dữ liệu chuẩn UCI (\texttt{seed=42})}
+\scriptsize
+\setlength{\tabcolsep}{2.6pt}
+\caption{Kết quả đối chiếu FCM, MC-FCM và FCMT2I trên 3 bộ dữ liệu chuẩn UCI (\texttt{seed=42}, TB 5 lượt)}
 \label{tab:m1-benchmark}
-\begin{tabular}{L{2.0cm} L{1.85cm} C{0.9cm} C{1.55cm} C{1.15cm} C{1.15cm} C{2.0cm} C{1.15cm} C{1.15cm}}
+\begin{tabular}{L{1.85cm} L{1.75cm} C{0.9cm} C{1.55cm} C{1.08cm} C{1.35cm} C{1.55cm} C{1.08cm} C{1.08cm}}
 \toprule
-\textbf{Dataset} & \textbf{Thuật toán} & \textbf{Vòng} & \textbf{Thời gian} & \textbf{DB $\downarrow$} & \textbf{ASWC $\uparrow$} & \textbf{PBM $\uparrow$} & \textbf{RI $\uparrow$} & \textbf{MA $\uparrow$} \\
+\textbf{Dataset} & \textbf{Thuật toán} & \textbf{Vòng} & \textbf{T/gian (ms)} & \textbf{DB $\downarrow$} & \textbf{ASWC $\uparrow$} & \textbf{PBM $\uparrow$} & \textbf{RI $\uparrow$} & \textbf{MA $\uparrow$} \\
 \midrule
-\multirow{3}{*}{\shortstack[l]{\textbf{IRIS}\\$(1.1,9.1,2.5)$}}
- & FCM ($m=2$) & 21  & 1{,}43 ms  & 0{,}6692 & 2{,}9750 & 24{,}75 & 0{,}8797 & 0{,}8933 \\
- & \textbf{MC-FCM} & 230 & 13{,}31 ms & 0{,}6916 & 2{,}8770 & 22{,}87 & \textbf{0{,}9124} & \textbf{0{,}9267} \\
- & FCMT2I      & 12  & 6{,}31 ms  & \textbf{0{,}6660} & \textbf{2{,}9854} & \textbf{24{,}89} & 0{,}8737 & 0{,}8867 \\
+\multirow{3}{*}{\shortstack[l]{\textbf{IRIS}\\$(1{,}1;9{,}1;2{,}5)$}}
+ & FCM ($m\!=\!2$) & 19 & \textbf{1{,}87} & 0{,}6692 & 2{,}9750 & 24{,}75 & 0{,}8797 & 0{,}8933 \\
+ & \textbf{MC-FCM} & 207 & 20{,}15$^*$ & 0{,}6916 & 2{,}8770 & 22{,}87 & \textbf{0{,}9124} & \textbf{0{,}9267} \\
+ & FCMT2I & \textbf{11} & 9{,}76 & \textbf{0{,}6660} & \textbf{2{,}9854} & \textbf{24{,}89} & 0{,}8737 & 0{,}8867 \\
 \midrule
-\multirow{3}{*}{\shortstack[l]{\textbf{WINE}\\$(1.1,6.1,0.7)$}}
- & FCM ($m=2$) & 56  & 5{,}81 ms   & 0{,}5394 & 2{,}6201 & \textbf{469\,183{,}05} & 0{,}7105 & 0{,}6854 \\
- & \textbf{MC-FCM} & \textbf{31} & \textbf{3{,}01 ms} & \textbf{0{,}5283} & 2{,}6032 & 440\,088{,}79 & \textbf{0{,}7321} & \textbf{0{,}7247} \\
- & FCMT2I      & 63  & 120{,}57 ms & 0{,}5531 & \textbf{2{,}6295} & 431\,553{,}55 & 0{,}6880 & 0{,}5787 \\
+\multirow{3}{*}{\shortstack[l]{\textbf{WINE}\\$(1{,}1;6{,}1;0{,}7)$}}
+ & FCM ($m\!=\!2$) & 31 & 3{,}54 & 0{,}5394 & 2{,}6201 & \textbf{$4{,}69\!\times\!10^5$} & 0{,}7105 & 0{,}6854 \\
+ & \textbf{MC-FCM} & \textbf{18} & \textbf{3{,}41}$^*$ & \textbf{0{,}5283} & 2{,}6032 & $4{,}40\!\times\!10^5$ & \textbf{0{,}7321} & \textbf{0{,}7247} \\
+ & FCMT2I & 50 & 121{,}44 & 0{,}5531 & \textbf{2{,}6295} & $4{,}32\!\times\!10^5$ & 0{,}6880 & 0{,}5787 \\
 \midrule
-\multirow{3}{*}{\shortstack[l]{\textbf{WDBC}\\$(3.1,9.1,0.7)$}}
- & FCM ($m=2$) & 26  & 5{,}42 ms   & \textbf{0{,}5044} & \textbf{4{,}3169} & \textbf{1\,581\,515{,}56} & 0{,}7504 & 0{,}8541 \\
- & \textbf{MC-FCM} & 63  & 13{,}09 ms  & 0{,}5864 & 4{,}0941 & 1\,116\,467{,}94 & \textbf{0{,}8336} & \textbf{0{,}9086} \\
- & FCMT2I      & 34  & 107{,}46 ms & 0{,}5075 & 4{,}3161 & 1\,564\,457{,}25 & 0{,}7579 & 0{,}8594 \\
+\multirow{3}{*}{\shortstack[l]{\textbf{WDBC}\\$(3{,}1;9{,}1;0{,}7)$}}
+ & FCM ($m\!=\!2$) & \textbf{16} & \textbf{4{,}08} & \textbf{0{,}5044} & \textbf{4{,}3169} & \textbf{$1{,}58\!\times\!10^6$} & 0{,}7504 & 0{,}8541 \\
+ & \textbf{MC-FCM} & 34 & 23{,}78$^*$ & 0{,}5864 & 4{,}0941 & $1{,}12\!\times\!10^6$ & \textbf{0{,}8336} & \textbf{0{,}9086} \\
+ & FCMT2I & 20 & 82{,}41 & 0{,}5075 & 4{,}3161 & $1{,}56\!\times\!10^6$ & 0{,}7579 & 0{,}8594 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\subsection{Nhận xét và đối chiếu với bài báo gốc}
+\noindent{\footnotesize $^*$Tổng thời gian MC-FCM gồm cả bước tiền tính $m_i$ chạy một lần và vòng lặp phân cụm. Đo tách riêng: \textbf{IRIS} ($0{,}82$ + $19{,}35$~ms), \textbf{WINE} ($1{,}31$ + $2{,}13$~ms), \textbf{WDBC} ($15{,}24$ + $8{,}35$~ms).}
+
+\subsection{Nhận xét và đối chiếu với công bố gốc}
 \begin{itemize}
-    \item Độ chính xác ngoại tại (\textbf{RI} và \textbf{MA}) của \textbf{MC-FCM cao nhất trên cả 3/3 bộ dữ liệu} và khớp rất sát với số liệu công bố trong bài báo gốc \cite{khang2020mcfcm} (Bảng~\ref{tab:m1-paper-compare}).
-    \item Trên WINE và WDBC, \textbf{MC-FCM nhanh hơn FCMT2I khoảng $40\times$ và $8\times$} tương ứng, chứng minh trực tiếp luận điểm thiết kế của Khang và cộng sự: tính $m_i$ cố định một lần trước vòng lặp giảm chi phí vượt trội so với giảm kiểu Karnik--Mendel lặp lại ở từng vòng lặp.
-    \item Các giá trị độ đo nội tại (DB, ASWC, PBM) có khác biệt số tuyệt đối so với bài báo 2020 do bài báo gốc triển khai bằng ngôn ngữ khác và có thể khác cách chuẩn hóa/khởi tạo; đồng thời bộ tham số $(m_L, m_U, \alpha)$ dùng ở trên là cấu hình tối ưu cho \textbf{MA} (kịch bản iii trong bài báo).
+    \item \textbf{Độ chính xác ngoại tại vượt trội:} Trên cả ba bộ dữ liệu chuẩn UCI, MC-FCM đạt chỉ số \textbf{RI} và \textbf{MA} cao nhất, bám sát các giá trị công bố trong nghiên cứu \cite{khang2020mcfcm} (Bảng~\ref{tab:m1-paper-compare}).
+    \item \textbf{Phân tích thời gian chạy và số vòng lặp:} Trên WINE ($d=13$) và WDBC ($d=30$), tổng thời gian MC-FCM thấp hơn FCMT2I lần lượt \textbf{$35{,}6\times$} và \textbf{$3{,}5\times$} (nếu chỉ tính riêng vòng lặp, mức tăng tốc lên tới $57\times$ và $9{,}9\times$). Đáng chú ý, trên WDBC có tới $\approx 65\%$ tổng thời gian ($15{,}24 / 23{,}78$~ms) nằm ở bước tiền tính $m_i$ thực hiện một lần duy nhất. Riêng trên \textbf{IRIS} ($N=150, d=4$), MC-FCM cần nhiều vòng lặp hơn (207 vòng, $20{,}15$~ms) so với FCM (19 vòng) và FCMT2I (11 vòng), do cấu hình $m_U = 9{,}1$ lớn làm hàm mục tiêu vùng biên phẳng và chậm đạt ngưỡng dừng $\varepsilon = 10^{-5}$, trong khi mỗi bước giảm kiểu KM trên tập dữ liệu nhỏ khá nhanh.
+    \item \textbf{Phân tích các chỉ số nội tại và giới hạn đối chiếu:} Khác biệt giá trị tuyệt đối của DB, ASWC và PBM so với số liệu gốc bắt nguồn từ ngôn ngữ triển khai, cách chuẩn hóa và tâm cụm khởi tạo. Đồng thời, bộ $(m_L, m_U, \alpha)$ dùng ở Bảng~\ref{tab:m1-benchmark} là cấu hình khuyến nghị tối ưu cho \textbf{MA} (kịch bản iii), không phải tối ưu riêng cho \textbf{DB} (kịch bản iv). Riêng biến thể FCMT2I đang sử dụng xấp xỉ $m_{\text{mid}}$ như đã ghi rõ ở Chương~\ref{chap:module1}.
 \end{itemize}
 
 \begin{table}[H]
 \centering
-\caption{Đối chiếu chỉ số Mean Accuracy (MA) của MC-FCM với bài báo gốc \cite{khang2020mcfcm}}
+\caption{Đối chiếu chỉ số Mean Accuracy (MA) của MC-FCM với công bố gốc \cite{khang2020mcfcm}}
 \label{tab:m1-paper-compare}
 \begin{tabular}{L{2.5cm} C{3.0cm} C{3.0cm} C{3.0cm}}
 \toprule
-\textbf{Bộ dữ liệu} & \textbf{Tham số $(m_L, m_U, \alpha)$} & \textbf{Bài báo gốc (MA)} & \textbf{Hệ thống cài đặt (MA)} \\
+\textbf{Bộ dữ liệu} & \textbf{Tham số $(m_L, m_U, \alpha)$} & \textbf{Công bố gốc (MA)$^\dagger$} & \textbf{Hệ thống cài đặt (MA)} \\
 \midrule
-IRIS & $(1{,}1,\; 9{,}1,\; 2{,}5)$ & 0{,}9333 & 0{,}9267 \\
-WINE & $(1{,}1,\; 6{,}1,\; 0{,}7)$ & 0{,}7303 & 0{,}7247 \\
-WDBC & $(3{,}1,\; 9{,}1,\; 0{,}7)$ & 0{,}9104 & 0{,}9086 \\
+IRIS & $(1{,}1;\; 9{,}1;\; 2{,}5)$ & 0{,}9333 & 0{,}9267 \\
+WINE & $(1{,}1;\; 6{,}1;\; 0{,}7)$ & 0{,}7303 & 0{,}7247 \\
+WDBC & $(3{,}1;\; 9{,}1;\; 0{,}7)$ & 0{,}9104 & 0{,}9086 \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+\noindent{\footnotesize $^\dagger$Lưu ý: Theo ghi chú tại Mục~\ref{sec:bg-metrics}, bài báo gốc \cite{khang2020mcfcm} (trang~8) biểu diễn công thức MA dạng $\min_j\{a_j/b_j\}$, còn hệ thống sử dụng \textit{optimal clustering accuracy} qua ghép cặp Hungarian ($\text{matched}/N$) ở Module~2; do đó giá trị trong bảng mang tính đối chiếu xu hướng độ chính xác.}
+
+\subsection{Đánh giá cơ chế đa khởi tạo (\texttt{run\_multistart})}
+Để minh họa ảnh hưởng của tâm khởi tạo $V^{(0)}$ và hiệu quả của hàm \texttt{run\_multistart}, MC-FCM được chạy lặp lại với 10 seed khác nhau (\texttt{seed=42..51}, khởi tạo \texttt{random\_samples}) và so sánh với nghiệm có $J(U, V)$ nhỏ nhất do \texttt{run\_multistart} lựa chọn (Bảng~\ref{tab:m1-multistart}).
+
+\begin{table}[H]
+\centering
+\small
+\caption{Đánh giá ổn định khởi tạo của MC-FCM qua 10 seed (\texttt{random\_samples}, \texttt{seed=42..51})}
+\label{tab:m1-multistart}
+\begin{tabular}{L{1.8cm} C{3.0cm} C{2.8cm} C{2.6cm} C{3.0cm}}
+\toprule
+\textbf{Dataset} & \textbf{MA (TB $\pm$ ĐLC)} & \textbf{MA [nhỏ nhất, lớn nhất]} & \textbf{DB (TB $\pm$ ĐLC)} & \textbf{\texttt{multi-start} (MA / DB)} \\
+\midrule
+IRIS & $0{,}8873 \pm 0{,}1180$ & $[0{,}5333;\; 0{,}9267]$ & $0{,}7080 \pm 0{,}0491$ & \textbf{0{,}9267 / 0{,}6916} \\
+WINE & $0{,}7247 \pm 0{,}0000$ & $[0{,}7247;\; 0{,}7247]$ & $0{,}5283 \pm 0{,}0000$ & 0{,}7247 / 0{,}5283 \\
+WDBC & $0{,}9086 \pm 0{,}0000$ & $[0{,}9086;\; 0{,}9086]$ & $0{,}5864 \pm 0{,}0000$ & 0{,}9086 / 0{,}5864 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Trên \textbf{IRIS}, một lần khởi tạo bất lợi có thể kéo MA tụt xuống chỉ còn \textbf{0{,}5333} ($\bar J = 52{,}59$); cơ chế \texttt{run\_multistart} tự động lọc đúng nghiệm cực tiểu hàm mục tiêu ($J_{\min} = 49{,}24$) và khôi phục độ chính xác \textbf{0{,}9267}. Trong khi đó, trên WINE và WDBC nghiệm hội tụ rất ổn định qua cả 10 seed.
+
+\subsection{Minh họa trực quan kết quả thực nghiệm}
+Hình~\ref{fig:m1-benchmark-chart} biểu diễn trực quan chỉ số MA và thời gian chạy trung bình 5 lượt (thang log) giữa FCM chuẩn, MC-FCM và FCMT2I trên ba bộ dữ liệu UCI, khớp chính xác với số liệu trong Bảng~\ref{tab:m1-benchmark}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{fig_benchmark_ma_time.png}
+    \caption{So sánh độ chính xác MA và thời gian chạy trung bình 5 lượt giữa FCM, MC-FCM và FCMT2I}
+    \label{fig:m1-benchmark-chart}
+\end{figure}
+
+Hình~\ref{fig:m1-convergence-wine} minh họa diễn biến hội tụ trên bộ dữ liệu WINE: cả hai thuật toán đều giảm đơn điệu hàm mục tiêu chuẩn hóa $J^{(l)}/J^{(0)}$ và đạt ngưỡng dừng chuẩn hóa $\varepsilon = 10^{-5}$, trong đó MC-FCM hội tụ nhanh hơn đáng kể so với FCM chuẩn (18 so với 31 vòng lặp).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{fig_convergence_wine.png}
+    \caption{Hàm mục tiêu chuẩn hóa và độ dịch chuyển tâm cụm trên bộ dữ liệu WINE (\texttt{seed=42})}
+    \label{fig:m1-convergence-wine}
+\end{figure}
+
+Hình~\ref{fig:m1-2d-compare} minh họa phân cụm hai chiều trên bộ dữ liệu \texttt{synthetic\_fig2} gồm hai cụm có bán kính chênh lệch rõ rệt (tương tự phân tích biên cụm tại Hình~2 trong công bố \cite{khang2020mcfcm}). Với kích thước điểm tỷ lệ thuận với $m_i$, các điểm thưa ở rìa cụm lớn nhận $m_i$ cao hơn; có \textbf{3 điểm vùng biên đổi cụm} (khoanh nét đứt), tâm hai cụm dịch chuyển lần lượt $0{,}1120$ và $0{,}2059$, giúp MC-FCM cải thiện đồng thời cả \textbf{MA} ($0{,}9214 \to \mathbf{0{,}9429}$) lẫn \textbf{DB} ($0{,}6032 \to \mathbf{0{,}5722}$).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{fig_mcfcm_vs_fcm_2d.png}
+    \caption{So sánh phân cụm 2D giữa FCM chuẩn và MC-FCM trên bộ dữ liệu hai cụm chênh lệch kích thước (\texttt{synthetic\_fig2})}
+    \label{fig:m1-2d-compare}
+\end{figure}

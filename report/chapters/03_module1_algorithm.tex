@@ -1,48 +1,59 @@
 % ==============================================================================
-% Chương 3: Module 1 — Thuật toán & Tiền xử lý
+% Chương 3: Module 1 — Thuật toán phân cụm và tiền xử lý
 % CHỦ SỞ HỮU: NGƯỜI 1 (chỉ Người 1 sửa file này để tránh xung đột Git)
 % ==============================================================================
 \chapter{Module 1: Thuật toán phân cụm và tiền xử lý}
 \label{chap:module1}
 
-\begin{todobox}[Người 1 (\MemberOneName)]
-File này đã được tổng hợp đầy đủ từ \texttt{MODULE1\_REPORT.md} và mã nguồn \texttt{modules/module1\_algorithm/}. Bạn có thể bổ sung thêm hình minh họa đường cong $U(r)$ theo $m$ (Hình 1 bài báo) hoặc biểu đồ phân bố $m_i$ vào thư mục \texttt{figures/module1/} nếu muốn.
-\end{todobox}
+\section{Vai trò và phạm vi thiết kế}
+Module 1 đảm nhiệm toàn bộ tầng tính toán toán học của hệ thống \textbf{MC-FCM Studio}, hoạt động độc lập với tầng dữ liệu (Module 2) và tầng giao diện (Module 3), đồng thời xuất kết quả tuân thủ hợp đồng dữ liệu \texttt{ClusteringResult}. Giao diện lập trình công khai (\textit{public API}) được xuất tại \texttt{modules/module1\_algorithm/\_\_init\_\_.py} và tổng hợp trong Bảng~\ref{tab:m1-api}.
 
-\section{Vai trò và phạm vi của Module 1}
-Module 1 (\texttt{modules/module1\_algorithm/}) đóng vai trò là lõi tính toán toán học của hệ thống MC-FCM Studio, không phụ thuộc vào Module 2 hay Module 3 và xuất kết quả tuân thủ đúng hợp đồng dữ liệu \texttt{ClusteringResult} trong \texttt{modules/contracts.py}. Cấu trúc tệp của module gồm:
-\begin{itemize}
-    \item \texttt{fuzzification.py}: tính ma trận khoảng cách cặp $\delta_{ij}$, mật độ lân cận $\delta_i^*$ và vector đa hệ số mờ hóa $m_i$ theo Công thức~\eqref{eq:mcfcm-mi}.
-    \item \texttt{fcm.py}: khởi tạo tâm cụm $V^{(0)}$, bộ giải \texttt{run\_fcm}, \texttt{run\_mcfcm}, thuật toán đối chứng \texttt{run\_fcmt2i} (Karnik--Mendel) và hàm đa khởi tạo \texttt{run\_multistart}.
-    \item \texttt{preprocessing.py}: chuẩn hóa dữ liệu (\texttt{minmax}, \texttt{zscore}), nghịch đảo chuẩn hóa (\texttt{inverse\_normalize\_data}) và chiếu giảm chiều PCA 2D (\texttt{project\_to\_2d}).
-    \item \texttt{\_\_init\_\_.py}: công bố API public của module.
-    \item \texttt{test\_module1.py}: bộ 8 kịch bản kiểm thử đơn vị độc lập.
-\end{itemize}
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Các hàm công khai (public API) của Module 1}
+\label{tab:m1-api}
+\begin{tabular}{L{3.05cm} L{6.45cm} L{4.8cm}}
+\toprule
+\textbf{Tệp mã nguồn} & \textbf{Hàm công khai} & \textbf{Chức năng chính} \\
+\midrule
+\texttt{fuzzification.py} & \texttt{compute\_pairwise\_distances}\newline\texttt{compute\_fuzzification\_coefficients} &
+Tính ma trận khoảng cách cặp an toàn số học; tính $\delta_i^*$ và vector $m_i$ theo Công thức~\eqref{eq:mcfcm-mi}. \\
+\midrule
+\texttt{fcm.py} & \texttt{initialize\_centroids}\newline\texttt{run\_fcm}, \texttt{run\_mcfcm}\newline\texttt{run\_fcmt2i}, \texttt{run\_multistart} &
+Khởi tạo $V^{(0)}$ (\texttt{kmeans++} / ngẫu nhiên); giải FCM, MC-FCM (hỗ trợ \texttt{custom\_m}), FCMT2I và đa khởi tạo. \\
+\midrule
+\texttt{preprocessing.py} & \texttt{normalize\_data}\newline\texttt{inverse\_normalize\_data}\newline\texttt{project\_to\_2d} &
+Chuẩn hóa (\texttt{none}, \texttt{minmax}, \texttt{zscore}), nghịch đảo chuẩn hóa tâm cụm và chiếu PCA 2D bằng SVD. \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-\section{Luồng hoạt động tổng thể của Module 1}
-Hình~\ref{fig:m1-pipeline} mô tả luồng xử lý từ dữ liệu thô đầu vào đến kết quả phân cụm \texttt{ClusteringResult} và dữ liệu chiếu 2D phục vụ hiển thị.
+\section{Luồng xử lý tổng thể}
+Hình~\ref{fig:m1-pipeline} mô tả quy trình xử lý khép kín từ ma trận dữ liệu thô đầu vào $X \in \mathbb{R}^{N \times d}$ tới kết quả phân cụm \texttt{ClusteringResult}, kết hợp dữ liệu chiếu hai chiều và phép quy đổi tâm cụm về miền giá trị gốc.
 
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}[
-    node distance=0.65cm and 0.9cm,
-    proc/.style={rectangle, rounded corners=3pt, draw=primaryblue!85, thick, fill=blue!5, text width=4.0cm, align=center, font=\footnotesize, minimum height=0.85cm},
+    node distance=0.6cm and 0.85cm,
+    proc/.style={rectangle, rounded corners=3pt, draw=primaryblue!85, thick, fill=blue!5, text width=4.0cm, align=center, font=\footnotesize, minimum height=0.82cm},
     dec/.style={diamond, aspect=2.4, draw=hustred, thick, fill=red!5, align=center, font=\footnotesize, inner sep=1pt},
-    term/.style={rectangle, rounded corners=10pt, draw=accentgreen, thick, fill=green!7, text width=4.0cm, align=center, font=\footnotesize\bfseries, minimum height=0.8cm},
+    term/.style={rectangle, rounded corners=10pt, draw=accentgreen, thick, fill=green!7, text width=4.5cm, align=center, font=\footnotesize\bfseries, minimum height=0.78cm},
     arr/.style={-{Stealth[length=2.2mm]}, thick}
 ]
     \node[term] (in) {Dữ liệu thô $X \in \mathbb{R}^{N \times d}$};
-    \node[proc, below=of in] (norm) {\texttt{normalize\_data(X, mode)}\\(Lưu metadata để nghịch đảo)};
-    \node[proc, below=of norm] (init) {\texttt{initialize\_centroids}\\(\texttt{kmeans++} / \texttt{random})};
-    \node[dec, below=0.6cm of init] (alg) {Thuật toán?};
+    \node[proc, below=of in, text width=4.8cm] (norm) {Dịch tâm \& chuẩn hóa scale nội bộ $[-1, 1]$\\(hoặc \texttt{normalize\_data} từ người dùng)};
+    \node[proc, below=of norm, text width=4.6cm] (init) {Khởi tạo tâm cụm $V^{(0)}$\\(\texttt{kmeans++} / ngẫu nhiên)};
+    \node[dec, below=0.55cm of init] (alg) {Thuật toán?};
 
-    \node[proc, left=1.0cm of alg, text width=3.1cm] (fcm) {FCM chuẩn\\$m_i = m$ cố định};
-    \node[proc, below=0.9cm of alg, text width=3.8cm] (mcfcm) {MC-FCM\\$\delta_i^* \to m_i$ (CT \ref{eq:mcfcm-mi})};
-    \node[proc, right=1.0cm of alg, text width=3.3cm] (t2) {FCMT2I\\$[U(m_L), U(m_U)] \to$ KM};
+    \node[proc, left=0.85cm of alg, text width=3.1cm] (fcm) {FCM chuẩn\\$m_i = m$ cố định};
+    \node[proc, below=0.8cm of alg, text width=4.1cm] (mcfcm) {MC-FCM\\$\delta_i^* \to m_i$ (CT~\ref{eq:mcfcm-mi})\\hoặc dùng \texttt{custom\_m}};
+    \node[proc, right=0.85cm of alg, text width=3.4cm] (t2) {FCMT2I (vòng lặp riêng)\\$[U(m_L), U(m_U)] \to$ KM\\$\to V^{(l+1)}$};
 
-    \node[proc, below=0.75cm of mcfcm, text width=6.0cm] (loop) {Lặp: cập nhật $U$ (tỷ số log) $\to$ cập nhật $V$ (vector hóa)\\Dừng khi $\|V^{(l+1)} - V^{(l)}\| < \varepsilon$};
-    \node[proc, below=0.65cm of loop, text width=6.0cm] (final) {Tính lại $U$ và \texttt{final\_objective} $J(U,V)$};
-    \node[term, below=0.65cm of final, text width=6.0cm] (out) {\texttt{ClusteringResult} + \texttt{project\_to\_2d} / \texttt{inverse\_normalize}};
+    \node[proc, below=0.65cm of mcfcm, text width=6.1cm] (loop) {Lặp: cập nhật $U$ (miền log) $\to$ cập nhật $V$ (vector hóa)\\Dừng khi $\|V^{(l+1)} - V^{(l)}\|_F < \varepsilon$ (trên hệ chuẩn hóa)};
+    \node[proc, below=0.6cm of loop, text width=6.1cm] (final) {Đồng bộ lại $U$, tính $J(U, V)$ tại $V$ cuối\\và quy đổi tâm $V$ về miền dữ liệu gốc};
+    \node[term, below=0.6cm of final, text width=6.1cm] (out) {\texttt{ClusteringResult} + PCA 2D / nghịch đảo chuẩn hóa};
 
     \draw[arr] (in) -- (norm);
     \draw[arr] (norm) -- (init);
@@ -56,148 +67,137 @@ Hình~\ref{fig:m1-pipeline} mô tả luồng xử lý từ dữ liệu thô đ�
     \draw[arr] (loop) -- (final);
     \draw[arr] (final) -- (out);
 \end{tikzpicture}
-\caption{Sơ đồ luồng xử lý bên trong Module 1}
+\caption{Sơ đồ luồng xử lý tổng thể của Module 1}
 \label{fig:m1-pipeline}
 \end{figure}
 
-\section{Tối ưu hóa bước tính hệ số mờ hóa \texorpdfstring{$m_i$}{m\_i}}
+\section{Tối ưu hóa bước tính đa hệ số mờ hóa \texorpdfstring{$m_i$}{m\_i}}
 
-\subsection{Tối ưu ma trận khoảng cách cặp}
-Cách cài đặt trực tiếp tạo tensor 3 chiều hiệu $(X_i - X_j)$ có kích thước $(N, N, d)$ tiêu tốn bộ nhớ $O(N^2 d)$ và băng thông bộ nhớ lớn. Nhóm tối ưu hóa hàm \texttt{compute\_pairwise\_distances} bằng khai triển tích vô hướng sau khi dịch tâm về gốc $\tilde{X}_i = X_i - \bar{X}$:
-\begin{equation}
-    \|X_i - X_j\|_2^2 = \|\tilde{X}_i\|_2^2 + \|\tilde{X}_j\|_2^2 - 2\,\tilde{X}_i^{\top}\tilde{X}_j.
-\end{equation}
-Việc dịch tâm trước bảo toàn chính xác mọi khoảng cách cặp nhưng giảm thiểu hiện tượng triệt tiêu số học (\textit{catastrophic cancellation}) khi dữ liệu có giá trị lớn (ví dụ bậc $10^6$). Bộ nhớ giảm từ $O(N^2 d)$ xuống còn $O(N^2)$ và tận dụng tăng tốc phép nhân ma trận BLAS. Do sai số dấu phẩy động, các phần tử âm rất nhỏ (như $-10^{-16}$) được kẹp về $0$ trước khi lấy căn bậc hai.
+\subsection{Tính ma trận khoảng cách cặp ổn định số học}
+Để tránh cấp phát toàn bộ tensor hiệu ba chiều $(N, N, d)$ tốn bộ nhớ $O(N^2 d)$, tệp \texttt{fuzzification.py} tính ma trận khoảng cách đối xứng $\delta_{ij} = \|X_i - X_j\|_2$ theo từng phần trên nửa tam giác trên (kèm chuẩn hóa nội bộ \texttt{max-norm} để hạn chế tràn số), giúp giữ bộ nhớ đầu ra ở mức $O(N^2)$.
 
-\subsection{Đạt đúng độ phức tạp \texorpdfstring{$O(N^2)$}{O(N\^{}2)} với \texttt{np.partition}}
-Để tính chỉ số mật độ $\delta_i^* = \sum_{j=1}^{k} \delta'_{ij}$ với $k = \lfloor N/C \rfloor$, ta chỉ cần \emph{tổng} của $k$ phần tử nhỏ nhất mà không cần thứ tự đầy đủ của cả hàng. Do đó, việc thay \texttt{np.sort} ($O(N^2 \log N)$) bằng \texttt{np.partition} (thuật toán Quickselect trung bình $O(N)$ mỗi hàng) đưa toàn bộ bước tiền tính $m_i$ về đúng độ phức tạp \textbf{$O(N^2)$} như phân tích trong bài báo gốc \cite{khang2020mcfcm}.
+\subsection{Chọn \texorpdfstring{$k$}{k} láng giềng bằng \texttt{np.partition}}
+Để xác định chỉ số mật độ cục bộ $\delta_i^* = \sum_{j=1}^{k} \delta'_{ij}$ với $k = \lfloor N/C \rfloor$, bài toán chỉ yêu cầu \emph{tổng} của $k$ khoảng cách nhỏ nhất mà không đòi hỏi sắp xếp toàn bộ hàng. Việc thay thế phép sắp xếp toàn phần ($O(N^2 \log N)$) bằng thuật toán chọn \texttt{np.partition} (độ phức tạp trung bình $O(N)$ trên mỗi hàng) đưa bước chọn láng giềng về đúng độ phức tạp \textbf{$O(N^2)$} theo công bố \cite{khang2020mcfcm}.
 
-Ngoài ra, vì ma trận khoảng cách chứa phần tử đường chéo $\delta_{ii} = 0$, Module 1 xử lý trường hợp biên bằng cách kẹp $k = \max(2, \min(N, \lfloor N/C \rfloor))$ để đảm bảo luôn xét ít nhất một láng giềng thực sự ngay cả với dữ liệu rất nhỏ.
+Ngoài ra, do ma trận khoảng cách cặp chứa phần tử đường chéo $\delta_{ii} = 0$, số láng giềng được giới hạn theo $k = \max(2, \min(N, \lfloor N/C \rfloor))$ nhằm bảo đảm luôn xét ít nhất một láng giềng khác bản thân điểm dữ liệu ngay cả khi $N < 2C$ (đây là điều chỉnh biên có chủ đích so với công thức gốc).
 
-\begin{lstlisting}[caption={Đoạn mã cài đặt bước tìm đa hệ số mờ hóa $m_i$ (\texttt{modules/module1\_algorithm/fuzzification.py})}, label={lst:m1-fuzz}]
-# 1. Tính ma trận khoảng cách cặp (dịch tâm, bộ nhớ O(N^2))
-centered = arr - np.mean(arr, axis=0, keepdims=True)
-sq_norms = np.einsum("ij,ij->i", centered, centered)
-dist_sq = sq_norms[:, np.newaxis] + sq_norms[np.newaxis, :] - 2.0 * (centered @ centered.T)
-np.maximum(dist_sq, 0.0, out=dist_sq)
-np.fill_diagonal(dist_sq, 0.0)
-dist_matrix = np.sqrt(dist_sq)
+\begin{lstlisting}[caption={Đoạn mã minh họa thủ tục tính đa hệ số mờ hóa $m_i$}, label={lst:m1-fuzz}, basicstyle=\ttfamily\scriptsize\linespread{1.05}\selectfont]
+def compute_fuzzification_coefficients(X, n_clusters, m_L, m_U, alpha):
+    # 1. Ma tran khoang cach cap doi xung (bo nho dau ra O(N^2))
+    dist_matrix = compute_pairwise_distances(X)
 
-# 2. Tính mật độ cục bộ delta_i* với k = floor(N/C) láng giềng gần nhất
-k_neighbors = max(2, min(n_samples, int(n_samples // int(n_clusters))))
-if k_neighbors < n_samples:
-    nearest = np.partition(dist_matrix, k_neighbors - 1, axis=1)[:, :k_neighbors]
-else:
-    nearest = dist_matrix
-delta_star = np.sum(nearest, axis=1)
+    # 2. Mat do delta_i* tu k = max(2, floor(N/C)) lang gieng
+    k = max(2, min(len(X), len(X) // n_clusters))
+    nearest = np.partition(dist_matrix, k - 1, axis=1)[:, :k]
+    delta_star = np.sum(nearest, axis=1)
 
-# 3. Ánh xạ delta_i* sang [m_L, m_U] theo Công thức (4) bài báo gốc
-delta_min = float(np.min(delta_star))
-delta_max = float(np.max(delta_star))
-
-if np.isclose(delta_max, delta_min, rtol=1e-12, atol=1e-15):
-    m_values = np.full(n_samples, m_L, dtype=float)
-else:
-    normalized = np.clip((delta_star - delta_min) / (delta_max - delta_min), 0.0, 1.0)
-    m_values = m_L + (m_U - m_L) * np.power(normalized, alpha)
+    # 3. Anh xa sang [m_L, m_U] theo CT (2.6) / CT (4) bai bao goc
+    d_min, d_max = delta_star.min(), delta_star.max()
+    if d_max - d_min <= 1e-12 * max(abs(d_max), abs(d_min)):
+        return np.full(len(X), m_L), delta_star
+    norm = np.clip((delta_star - d_min) / (d_max - d_min), 0.0, 1.0)
+    return m_L + (m_U - m_L) * np.power(norm, alpha), delta_star
 \end{lstlisting}
+\noindent{\small\textit{Lưu ý:} Đoạn mã trên trình bày cô đọng logic cốt lõi của \texttt{fuzzification.py}, đã lược bỏ các bước kiểm tra ngoại lệ đầu vào.}
 
-\section{Thiết kế bộ giải FCM, MC-FCM, FCMT2I và đa khởi tạo (\texttt{fcm.py})}
+Hình~\ref{fig:m1-alpha-mapping} minh họa dạng hàm ánh xạ lý thuyết và phân bố thực tế $\delta_i^* \to m_i$ trên bộ dữ liệu IRIS ứng với ba giá trị $\alpha \in \{0.5, 1.0, 2.5\}$: khi $\alpha < 1$, phân bố $m_i$ lệch mạnh về cận trên $m_U$; ngược lại khi $\alpha > 1$, đa số phần tử vùng lõi nhận $m_i$ gần cận dưới $m_L$.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{fig_alpha_mapping.png}
+    \caption{Ánh xạ mật độ lân cận $\delta_i^* \to m_i$ theo Công thức~\eqref{eq:mcfcm-mi} trên bộ dữ liệu IRIS}
+    \label{fig:m1-alpha-mapping}
+\end{figure}
+
+\section{Thiết kế bộ giải FCM, MC-FCM, FCMT2I và đa khởi tạo}
 
 \subsection{Ổn định số học khi cập nhật ma trận độ thuộc \texorpdfstring{$U$}{U}}
-Công thức cập nhật \eqref{eq:mcfcm-u} có số mũ $\frac{2}{m_i - 1}$ rất lớn khi $m_i \to 1^+$, dễ gây tràn số (\texttt{inf/inf = NaN}) hoặc lỗi \texttt{0.0 * inf}. Nhóm biến đổi công thức sang miền log chuẩn hóa theo khoảng cách nhỏ nhất trên từng hàng $D_{\min,i} = \min_j D(i,j)$:
+Hình~\ref{fig:m1-membership-curves} mô tả ảnh hưởng của hệ số mờ hóa $m$ lên đường cong độ thuộc $U(i, 1)$ trong bài toán $C = 2$ cụm theo khoảng cách tương đối $r = d_1 / (d_1 + d_2)$ (minh họa theo Hình~1 trong công bố \cite{khang2020mcfcm}). Khi $m$ tiến về $1^+$, đường cong càng dốc (gần phân cụm cứng); khi $m$ lớn, độ thuộc phân bổ mềm hơn giữa hai cụm.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.78\textwidth]{fig_membership_curves.png}
+    \caption{Đường cong độ thuộc $U(i, 1)$ theo khoảng cách tương đối $r$ với các giá trị $m$ khác nhau ($C = 2$)}
+    \label{fig:m1-membership-curves}
+\end{figure}
+Trong Công thức~\eqref{eq:mcfcm-u}, số mũ $\frac{2}{m_i - 1}$ tăng nhanh khi $m_i \to 1^+$, dễ gây tràn số dấu phẩy động dẫn tới giá trị \texttt{NaN} (\texttt{inf/inf} hoặc \texttt{0.0 * inf}). Để khắc phục triệt để, biểu thức cập nhật được biến đổi sang miền log chuẩn hóa theo khoảng cách cực tiểu trên từng hàng $D_{\min,i} = \min_j D(i,j)$:
 \begin{equation}
     U(i,k) = \frac{\exp\!\left(-\frac{2}{m_i - 1}\ln\frac{D(i,k)}{D_{\min,i}}\right)}
     {\sum_{j=1}^{C} \exp\!\left(-\frac{2}{m_i - 1}\ln\frac{D(i,j)}{D_{\min,i}}\right)}.
 \end{equation}
-Biểu thức này tương đương toán học tuyệt đối với \eqref{eq:mcfcm-u}, nhưng bảo đảm phần tử ứng với tâm gần nhất luôn có trọng số đúng bằng $1$ và mọi trọng số còn lại nằm trong $[0, 1]$, loại bỏ hoàn toàn nguy cơ sinh \texttt{NaN}. Với trường hợp kỳ dị $D(i,k) \le 10^{-12}$ (điểm trùng khít một hoặc nhiều tâm cụm), độ thuộc được chia đều cho các tâm trùng nhau.
+Dạng biểu diễn này tương đương hoàn toàn về mặt toán học với \eqref{eq:mcfcm-u}, nhưng bảo đảm trọng số ứng với tâm cụm gần nhất luôn bằng $1$ và mọi trọng số còn lại nằm trong $[0, 1]$. Với trường hợp suy biến $D(i,k) \le 10^{-12}$ (phần tử trùng khít một hoặc nhiều tâm cụm), độ thuộc được phân bổ đều giữa các tâm trùng nhau.
 
-\subsection{Vector hóa cập nhật tâm cụm và tính \texttt{final\_objective}}
-Bước cập nhật tâm cụm \eqref{eq:mcfcm-v} được vector hóa toàn bộ bằng phép nhân ma trận \texttt{U\_m.T @ X} thay cho vòng lặp theo từng cụm $k$, đồng thời bảo vệ các cụm có mẫu số xấp xỉ $0$ bằng cách giữ nguyên tâm trước đó.
+\subsection{Vector hóa cập nhật tâm cụm và đảm bảo tính nhất quán nghiệm}
+Phép cập nhật tâm cụm \eqref{eq:mcfcm-v} được vector hóa hoàn toàn thông qua phép nhân ma trận thay cho vòng lặp theo từng cụm, đồng thời bảo toàn tâm cụm cũ trong trường hợp hiếm gặp mẫu số xấp xỉ $0$.
 
-Khi vòng lặp dừng sớm do $\|V^{(l+1)} - V^{(l)}\| < \varepsilon$, module cập nhật lại ma trận độ thuộc $U$ tại $V$ cuối cùng trước khi tính \texttt{final\_objective}, bảo đảm $J(U, V)$ phản ánh chính xác cặp nghiệm $(U, V)$ trả về.
+Sau khi kết thúc vòng lặp chính (dù hội tụ theo điều kiện $\|V^{(l+1)} - V^{(l)}\| < \varepsilon$ hay dừng do chạm ngưỡng số vòng lặp tối đa), hệ thống thực hiện cập nhật lại ma trận độ thuộc $U$ tại tập tâm cụm cuối cùng $V$ trước khi tính giá trị hàm mục tiêu $J(U, V)$. Bước này đảm bảo cặp nghiệm $(U, V)$, nhãn cứng và giá trị hàm mục tiêu trả về luôn nhất quán tuyệt đối.
 
 \subsection{Thuật toán giả mã MC-FCM}
 \begin{algorithm}[H]
-\caption{Thuật toán MC-FCM đã cài đặt trong \texttt{modules/module1\_algorithm/fcm.py}}
+\caption{Thuật toán phân cụm MC-FCM}
 \label{alg:mcfcm}
 \begin{algorithmic}[1]
 \Require Dữ liệu $X \in \mathbb{R}^{N \times d}$, số cụm $C$, khoảng $[m_L, m_U]$ ($m_L > 1$), $\alpha > 0$, ngưỡng $\varepsilon$, số vòng lặp tối đa $T_{\max}$.
-\Ensure Ma trận độ thuộc $U$, tập tâm cụm $V$, nhãn cứng, vector $m$, lịch sử $J(U,V)$.
-\State Tính ma trận khoảng cách cặp $\delta_{ij}$ bằng khai triển dịch tâm ($O(N^2)$ bộ nhớ).
-\State Với mỗi điểm $i$, dùng \texttt{np.partition} tìm $k = \max(2, \lfloor N/C \rfloor)$ láng giềng gần nhất để tính $\delta_i^*$.
-\State Ánh xạ $\delta_i^* \to m_i \in [m_L, m_U]$ theo Công thức~\eqref{eq:mcfcm-mi} (hoặc dùng \texttt{custom\_m} nếu người dùng chỉnh tay).
-\State Khởi tạo tâm cụm $V^{(0)}$ bằng \texttt{kmeans++} (hoặc \texttt{random\_samples} / \texttt{random\_uniform}).
+\Ensure Ma trận độ thuộc $U$, tập tâm cụm $V$, nhãn cứng, vector $m$, lịch sử $J(U, V)$.
+\State Tính ma trận khoảng cách cặp đối xứng $\delta_{ij}$ (bộ nhớ đầu ra $O(N^2)$).
+\State Với mỗi phần tử $i$, áp dụng \texttt{np.partition} lấy $k = \max(2, \min(N, \lfloor N/C \rfloor))$ láng giềng gần nhất để xác định $\delta_i^*$.
+\State Ánh xạ $\delta_i^* \to m_i \in [m_L, m_U]$ theo Công thức~\eqref{eq:mcfcm-mi} (hoặc dùng trực tiếp \texttt{custom\_m} nếu được cung cấp).
+\State Dịch tâm và chuẩn hóa \textit{scale} nội bộ $X$ về $[-1, 1]$ (hệ số $s$); khởi tạo $V^{(0)}$ theo \texttt{kmeans++} (hoặc ngẫu nhiên).
 \For{$l = 0, 1, \dots, T_{\max} - 1$}
-    \State Cập nhật $U^{(l+1)}$ theo dạng log ổn định của Công thức~\eqref{eq:mcfcm-u}.
-    \State Cập nhật $V^{(l+1)} \leftarrow (U^{(l+1)m})^\top X / \sum_i U^{(l+1)}(i,k)^{m_i}$.
-    \State Ghi nhận $J^{(l+1)}$ và độ dịch chuyển $\Delta V = \|V^{(l+1)} - V^{(l)}\|_F$.
-    \If{$\Delta V < \varepsilon$} \textbf{break} \EndIf
+    \State Cập nhật ma trận độ thuộc $U^{(l+1)}$ theo dạng log ổn định của Công thức~\eqref{eq:mcfcm-u}.
+    \State Ghi nhận giá trị hàm mục tiêu $J(U^{(l+1)}, V^{(l)})$.
+    \State Cập nhật từng tâm cụm: $V_k^{(l+1)} \leftarrow \dfrac{\sum_{i=1}^{N} U^{(l+1)}(i,k)^{m_i}\, X_i}{\sum_{i=1}^{N} U^{(l+1)}(i,k)^{m_i}}$ (dùng nhân ma trận).
+    \State Ghi nhận độ dịch chuyển chuẩn hóa $\Delta V = \|V^{(l+1)} - V^{(l)}\|_F$ và đặt $V \leftarrow V^{(l+1)}$.
+    \If{$\Delta V < \varepsilon$} \textbf{break} \Comment{Tương đương $\|V_{\text{gốc}}^{(l+1)} - V_{\text{gốc}}^{(l)}\|_F < \varepsilon \cdot s$} \EndIf
 \EndFor
-\State Cập nhật lại $U$ ứng với tâm cuối $V$ và tính \texttt{final\_objective} $= J(U, V)$.
-\State Gán nhãn cứng $c_i = \arg\max_k U(i,k)$ và đóng gói thành \texttt{ClusteringResult}.
+\State Cập nhật lại $U$ ứng với tâm cuối $V$ và tính \texttt{final\_objective} $= J(U, V)$; quy đổi $V$ về miền dữ liệu gốc.
+\State Gán nhãn cứng $c_i = \arg\max_k U(i,k)$ và đóng gói theo hợp đồng \texttt{ClusteringResult}.
 \end{algorithmic}
 \end{algorithm}
 
-\newpage
-\subsection{Mã nguồn vòng lặp thuật toán FCM / MC-FCM đã sử dụng}
-Trong \texttt{modules/module1\_algorithm/fcm.py}, cả hai thuật toán \texttt{run\_fcm} (với \texttt{m\_vec} hằng) và \texttt{run\_mcfcm} (với \texttt{m\_vec} tính từ Đoạn mã~\ref{lst:m1-fuzz}) đều gọi chung bộ giải thống nhất \texttt{run\_fuzzy\_cmeans}. Đoạn mã~\ref{lst:m1-fcm-loop} trích nguyên văn vòng lặp chính cùng hai bước cập nhật $U$ và $V$ được thực thi trong mỗi vòng lặp.
+\subsection{Mã nguồn minh họa vòng lặp FCM và MC-FCM}
+Cả hai thuật toán FCM chuẩn (với vector hệ số $m$ đồng nhất) và MC-FCM (với vector $m_i$ xác định ở Đoạn mã~\ref{lst:m1-fuzz}) đều dùng chung một bộ giải thống nhất. Đoạn mã~\ref{lst:m1-fcm-loop} trình bày cô đọng vòng lặp chính cùng hai hàm cập nhật ma trận độ thuộc $U$ và tâm cụm $V$.
 
-\begin{lstlisting}[caption={Vòng lặp chính thuật toán FCM / MC-FCM và hai hàm cập nhật (\texttt{modules/module1\_algorithm/fcm.py})}, label={lst:m1-fcm-loop}]
-# --- Vòng lặp chính trong run_fuzzy_cmeans() ---
-for _ in range(1, m_iter + 1):
-    U, D = _update_membership(arr, V, m_arr)
-    history_j.append(_compute_objective(U, D, m_arr))
+\begin{lstlisting}[caption={Đoạn mã minh họa vòng lặp chính thuật toán FCM / MC-FCM}, label={lst:m1-fcm-loop}, basicstyle=\ttfamily\scriptsize\linespread{1.05}\selectfont]
+def fuzzy_cmeans(X, V, m_vec, epsilon=1e-5, max_iter=500):
+    for _ in range(max_iter):
+        U, D = update_membership(X, V, m_vec)
+        V_next = update_centroids(X, U, m_vec)
+        shift = np.linalg.norm(V_next - V)
+        V = V_next
+        if shift < epsilon:
+            break
+    # Dong bo lai U va ham muc tieu theo tam V cuoi cung
+    U, D = update_membership(X, V, m_vec)
+    objective = np.sum((U ** m_vec[:, None]) * (D ** 2))
+    return U, V, objective
 
-    V_next = _update_centroids(arr, U, m_arr, V)
-    shift = float(np.linalg.norm(V_next - V))
-    history_shift.append(shift)
-    V = V_next
+def update_membership(X, V, m_vec):
+    D = _safe_euclidean_distances(X, V)
+    min_D = np.min(D, axis=1, keepdims=True)
+    log_ratio = np.log(D / min_D)              # >= 0; bang 0 o tam gan nhat
+    exp_val = (2.0 / (m_vec - 1.0))[:, None]
+    # Tranh 0.0 * inf = NaN trong IEEE-754 khi m_i -> 1^+
+    log_w = np.where(log_ratio == 0.0, 0.0, -exp_val * log_ratio)
+    weights = np.exp(log_w)
+    return weights / np.sum(weights, axis=1, keepdims=True), D
 
-    if shift < eps:
-        converged = True
-        U, D = _update_membership(arr, V, m_arr)
-        break
-
-final_obj = _compute_objective(U, D, m_arr)
-
-# --- Cập nhật độ thuộc U trong _update_membership() (dạng log ổn định) ---
-diff = X[:, np.newaxis, :] - V[np.newaxis, :, :]
-D = np.linalg.norm(diff, axis=2)
-zero_mask = D <= 1e-12
-has_zero = np.any(zero_mask, axis=1)
-if np.any(has_zero):
-    for i in np.where(has_zero)[0]:
-        z_cols = zero_mask[i]
-        U[i, z_cols] = 1.0 / float(np.sum(z_cols))
-non_zero_rows = np.where(~has_zero)[0]
-if len(non_zero_rows) > 0:
-    D_nz = D[non_zero_rows]
-    min_D = np.min(D_nz, axis=1, keepdims=True)
-    log_ratio = np.log(D_nz / min_D)  # >= 0; bằng 0 tại tâm gần nhất
-    exponents = (2.0 / (m_vec[non_zero_rows] - 1.0))[:, np.newaxis]
-    with np.errstate(over="ignore", invalid="ignore"):
-        log_weights = np.where(log_ratio == 0.0, 0.0, -exponents * log_ratio)
-    weights = np.exp(log_weights)
-    U[non_zero_rows] = weights / np.sum(weights, axis=1, keepdims=True)
-
-# --- Cập nhật tâm cụm V trong _update_centroids() (vector hóa) ---
-U_m = np.power(U, m_vec[:, np.newaxis])
-denom = np.sum(U_m, axis=0)
-V = prev_V.copy()
-valid = denom > 1e-15
-if np.any(valid):
-    V[valid] = (U_m[:, valid].T @ X) / denom[valid, np.newaxis]
+def update_centroids(X, U, m_vec):
+    U_m = U ** m_vec[:, None]
+    return (U_m.T @ X) / np.sum(U_m, axis=0)[:, None]
 \end{lstlisting}
+\noindent{\small\textit{Lưu ý:} Trong mã nguồn thực tế (\texttt{fcm.py}), các hàm trên bổ sung thêm kiểm tra đầu vào, xử lý trường hợp biên $D(i, k) \le 10^{-12}$, chuẩn hóa \textit{scale} dữ liệu nội bộ về $[-1, 1]$ và lưu lịch sử hàm mục tiêu qua từng vòng lặp.}
 
-\subsection{Bổ sung thuật toán đối chứng FCMT2I và cơ chế đa khởi tạo}
+\subsection{Thuật toán đối chứng FCMT2I và cơ chế đa khởi tạo}
 \begin{itemize}
-    \item \textbf{\texttt{run\_fcmt2i}:} Cài đặt thuật toán FCM loại 2 dạng khoảng \cite{hwang2007it2fcm} sử dụng giảm kiểu Karnik--Mendel \cite{wu2007ekm}. Bằng cách sắp xếp chỉ số \texttt{sort\_orders} một lần duy nhất trước vòng lặp và tận dụng tổng tiền tố \texttt{np.cumsum}, mỗi bước giảm kiểu đạt độ phức tạp $O(N)$ cho mỗi chiều dữ liệu.
-    \item \textbf{\texttt{run\_multistart}:} Thực thi nhiều lần với các \texttt{seed} khởi tạo khác nhau và chọn nghiệm có hàm mục tiêu $J(U, V)$ nhỏ nhất, đáp ứng khuyến nghị của cả hai bài báo gốc về độ nhạy khởi tạo \cite{khang2020mcfcm,vendramin2010validity}.
+    \item \textbf{Thuật toán đối chứng FCMT2I:} Cài đặt dựa trên mô hình tập mờ loại 2 dạng khoảng \cite{hwang2007it2fcm} kết hợp giảm kiểu Karnik--Mendel (KM) \cite{wu2007ekm}. Dữ liệu mỗi chiều được sắp xếp trước một lần ngoài vòng lặp chính ($O(d N \log N)$); trong mỗi bước cập nhật tâm, thuật toán KM sử dụng tổng tiền tố/hậu tố để đạt độ phức tạp $O(N)$ cho mỗi vòng lặp KM.
+
+    \textit{Lưu ý về giả định đơn giản hóa:} Hàm \texttt{run\_fcmt2i} hiện xấp xỉ khoảng trọng số bằng \emph{một số mũ trung bình duy nhất} $m_{\text{mid}} = (m_L + m_U)/2$ (đảm bảo suy biến chính xác về FCM khi $m_L = m_U$). Do bước cập nhật tâm sử dụng giải mờ KM, chuỗi giá trị hàm mục tiêu \texttt{objective\_history} của biến thể này \emph{không được đảm bảo giảm đơn điệu} ở mọi bước lặp.
+    \item \textbf{Cơ chế đa khởi tạo (\texttt{multi-start}):} Thực thi lặp lại thuật toán (\texttt{fcm}, \texttt{mcfcm} hoặc \texttt{fcmt2i}) với nhiều giá trị \textit{random seed} khác nhau và chọn nghiệm có giá trị hàm mục tiêu $J(U, V)$ cuối cùng nhỏ nhất, đáp ứng khuyến nghị của cả hai công trình tham khảo về việc giảm độ nhạy với tâm cụm khởi tạo \cite{khang2020mcfcm,vendramin2010validity}.
 \end{itemize}
 
-\section{Tiền xử lý chuẩn hóa và chiếu PCA 2D}
+\section{Tiền xử lý chuẩn hóa và phép chiếu PCA hai chiều}
 \begin{itemize}
-    \item \textbf{Chuẩn hóa và nghịch đảo:} Hỗ trợ ba chế độ \texttt{none}, \texttt{minmax} (đưa thuộc tính về $[0, 1]$) và \texttt{zscore} (chuẩn hóa trung bình $0$, độ lệch chuẩn $1$). Toàn bộ tham số thống kê (\texttt{min}/\texttt{denom} hoặc \texttt{mean}/\texttt{std}) được lưu vào metadata để hàm \texttt{inverse\_normalize\_data} quy đổi tâm cụm về đơn vị gốc.
-    \item \textbf{Chiếu PCA 2D bằng SVD:} Giữ nguyên dữ liệu gốc $d$ chiều khi chạy phân cụm, chỉ chiếu dữ liệu $X$ và các tâm cụm xuống 2 trục chính bằng phân rã giá trị suy biến (SVD) để vẽ biểu đồ 2D. Hàm đã xử lý an toàn cả trường hợp biên dữ liệu 1 chiều, 2 chiều hoặc chỉ có 1 mẫu với $d > 2$, đồng thời kiểm tra số chiều tâm cụm.
+    \item \textbf{Chuẩn hóa và nghịch đảo chuẩn hóa (\texttt{preprocessing.py}):} Hỗ trợ ba chế độ gồm giữ nguyên dữ liệu gốc (\texttt{none}), chuẩn hóa Min--Max (\texttt{minmax}: $x' = (x - x_{\min})/(x_{\max} - x_{\min})$) và chuẩn hóa Z-Score (\texttt{zscore}: $x' = (x - \mu)/\sigma$), tự động xử lý an toàn cột hằng về $0$. Các tham số thống kê được lưu kèm metadata để hàm \texttt{inverse\_normalize\_data} quy đổi tâm cụm về đơn vị gốc.
+    \item \textbf{Phép chiếu PCA hai chiều:} Quá trình phân cụm luôn thực hiện trên đầy đủ $d$ chiều dữ liệu gốc nhằm bảo toàn thông tin. Riêng mục đích trực quan hóa sử dụng phân rã giá trị suy biến (SVD) để chiếu đồng thời tập dữ liệu $X$ và các tâm cụm xuống hai trục phương sai lớn nhất, kèm xử lý an toàn cho các trường hợp biên như dữ liệu $1$ chiều, $2$ chiều hoặc suy biến.
 \end{itemize}

@@ -1,0 +1,75 @@
+% ==============================================================================
+% Chương 5: Module 3 — Giao diện Web & Tích hợp hệ thống
+% CHỦ SỞ HỮU: NGƯỜI 3 (chỉ Người 3 sửa file này để tránh xung đột Git)
+% ==============================================================================
+\chapter{Module 3: Giao diện Web và tích hợp hệ thống}
+\label{chap:module3}
+
+\begin{todobox}[Người 3 (\MemberThreeName)]
+Khung chương này đã được dựng chính xác theo mã nguồn \texttt{modules/module3\_web\_ui/} và \texttt{run.py}. Bạn hãy bổ sung: (1) ảnh chụp màn hình thực tế của giao diện web vào \texttt{figures/module3/}; (2) sơ đồ Use Case / Sequence Diagram mô tả tương tác người dùng -- API; (3) giải thích chi tiết phần vẽ biểu đồ trên HTML5 Canvas trong \texttt{app.js}.
+\end{todobox}
+
+\section{Vai trò và kiến trúc của Module 3}
+Module 3 (\texttt{modules/module3\_web\_ui/} và tệp khởi chạy \texttt{run.py}) đóng vai trò tích hợp hai module lõi (Module 1 và Module 2) thành một ứng dụng web cục bộ hoàn chỉnh mang tên \textbf{MC-FCM Studio}. Ưu điểm của kiến trúc này là gọn nhẹ:
+\begin{itemize}
+    \item \textbf{Backend:} Dùng \texttt{ThreadingHTTPServer} có sẵn trong thư viện chuẩn Python (không cần cài đặt Flask/FastAPI hay cơ sở dữ liệu ngoài), mặc định lắng nghe tại \url{http://127.0.0.1:8050}.
+    \item \textbf{Frontend:} Sử dụng HTML5, CSS3 và JavaScript thuần (\texttt{index.html}, \texttt{styles.css}, \texttt{app.js}), vẽ biểu đồ trực tiếp bằng HTML5 Canvas nên chạy mượt và không phụ thuộc CDN bên ngoài.
+    \item \textbf{Tự động mở trình duyệt:} Điểm vào \texttt{run.py} hỗ trợ các cờ dòng lệnh \texttt{--host}, \texttt{--port} và \texttt{--no-browser}.
+\end{itemize}
+
+\section{Thiết kế REST API (\texttt{server.py})}
+Các điểm cuối API được liệt kê tại Bảng~\ref{tab:m3-api}. Khi nhận yêu cầu \texttt{POST /api/cluster}, máy chủ chuẩn hóa dữ liệu (Module 1), khởi tạo \emph{một} tập tâm cụm ban đầu $V^{(0)}$ dùng chung cho cả FCM và MC-FCM nhằm bảo đảm so sánh công bằng, chạy thuật toán, chiếu PCA 2D, đánh giá 5 độ đo và căn chỉnh nhãn (Module 2).
+
+\begin{table}[H]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{Danh sách REST API trong \texttt{modules/module3\_web\_ui/server.py}}
+\label{tab:m3-api}
+\begin{tabular}{C{1.5cm} L{3.6cm} L{4.5cm} L{4.3cm}}
+\toprule
+\textbf{Method} & \textbf{Endpoint} & \textbf{Chức năng} & \textbf{Module được gọi} \\
+\midrule
+\texttt{GET} & \texttt{/} (tệp tĩnh) & Phục vụ giao diện HTML/CSS/JS & Nội bộ Module 3 \\
+\texttt{GET} & \texttt{/api/health} & Kiểm tra trạng thái máy chủ & Nội bộ Module 3 \\
+\texttt{GET} & \texttt{/api/datasets} & Liệt kê 5 bộ dữ liệu mẫu & Module 2\newline\footnotesize\texttt{list\_builtin\_datasets} \\
+\texttt{GET} & \texttt{/api/datasets/\{id\}} & Tải dữ liệu và tham số gợi ý của bộ mẫu & Module 2\newline\footnotesize\texttt{load\_builtin\_dataset} \\
+\texttt{POST} & \texttt{/api/parse-csv} & Phân tích nội dung tệp CSV/TXT/TSV tải lên & Module 2\newline\footnotesize\texttt{parse\_csv\_text} \\
+\texttt{POST} & \texttt{/api/cluster} & Chạy FCM, MC-FCM hoặc so sánh cả hai, trả về tọa độ 2D, $U$, $m_i$, độ đo & Module 1 \& Module 2 \\
+\texttt{POST} & \texttt{/api/preview-m} & Tính nhanh phân bố $\delta_i^* \to m_i$ khi đổi $m_L, m_U, \alpha$ & Module 1\newline\footnotesize\texttt{compute\_fuzzification\_...} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Thiết kế giao diện và các chức năng tương tác}
+Giao diện được bố cục hai cột: thanh điều khiển bên trái (nhập dữ liệu và cấu hình thuật toán) và vùng làm việc chính bên phải (hiển thị độ đo, biểu đồ trực quan hóa và bảng chi tiết ma trận độ thuộc $U$).
+
+\subsection{Nhập liệu đa nguồn}
+\begin{itemize}
+    \item \textbf{Dữ liệu mẫu:} Chọn nhanh 5 bộ có sẵn (UCI và 2D demo) kèm nút \textit{``Áp dụng tham số khuyến nghị từ bài báo''}.
+    \item \textbf{Tải tệp lên:} Khu vực kéo--thả hỗ trợ \texttt{.csv}, \texttt{.txt}, \texttt{.tsv}, \texttt{.data}; tùy chọn bật/tắt dòng tiêu đề và chọn cột nhãn tự động hoặc không có nhãn.
+    \item \textbf{Nhập thủ công:} Nhập trực tiếp tọa độ trong bảng hoặc click trực tiếp lên biểu đồ 2D để thêm điểm dữ liệu mới và quan sát tức thời ảnh hưởng của nhiễu/điểm biên.
+\end{itemize}
+
+\subsection{Cấu hình linh hoạt và trực quan hóa}
+\begin{itemize}
+    \item \textbf{3 chế độ chạy:} So sánh trực tiếp \textbf{FCM vs MC-FCM} (cùng $V^{(0)}$), chạy riêng \textbf{MC-FCM (đa $m_i$)} hoặc \textbf{FCM chuẩn (1 $m$ cố định)}.
+    \item \textbf{Cấu hình nâng cao:} Điều chỉnh $\varepsilon$, số vòng lặp tối đa, phương pháp khởi tạo tâm cụm (\texttt{kmeans++}, \texttt{random\_samples}, \texttt{random\_uniform}), \texttt{seed} và chuẩn hóa (\texttt{none}, \texttt{minmax}, \texttt{zscore}).
+    \item \textbf{3 tab trực quan hóa:}
+    \begin{enumerate}
+        \item \textit{Biểu đồ phân cụm:} Hiển thị song song FCM và MC-FCM (tự động chiếu PCA nếu $d > 2$), tùy chọn biểu diễn kích thước điểm theo $m_i$ và đánh dấu các điểm đổi cụm;
+        \item \textit{Phân bố $m_i$ \& Hình 1:} Vẽ đồ thị ánh xạ mật độ $\delta_i^* \to m_i$ (Công thức~\ref{eq:mcfcm-mi}) và đường cong độ thuộc $U$ theo $m$ cho trường hợp $C=2$ (Hình 1 bài báo \cite{khang2020mcfcm});
+        \item \textit{Hội tụ $J(U, V)$:} Vẽ biểu đồ hàm mục tiêu $J(U, V)$ và độ dịch chuyển tâm cụm $\|V^{(l)} - V^{(l+1)}\|$ theo thang $\log_{10}$.
+    \end{enumerate}
+    \item \textbf{Bảng chi tiết và xuất kết quả:} Hiển thị ma trận độ thuộc $U$, bộ lọc theo cụm hoặc chỉ xem điểm đổi cụm, hỗ trợ \textbf{tùy chỉnh $m_i$ thủ công từng phần tử} rồi chạy lại, kèm nút \textbf{Xuất CSV kết quả} và hộp thoại tóm tắt công thức bài báo.
+\end{itemize}
+
+\begin{figure}[H]
+    \figplaceholder{figures/module3/ui\_overview.png}{Ảnh chụp toàn bộ giao diện chính MC-FCM Studio (chế độ So sánh FCM vs MC-FCM)}
+    \caption{Giao diện tổng quan của phần mềm MC-FCM Studio}
+    \label{fig:m3-ui-overview}
+\end{figure}
+
+\begin{todobox}[Người 3 --- Bổ sung sơ đồ và ảnh minh họa]
+Hãy chụp và thêm các ảnh giao diện thực tế (chế độ So sánh trên \texttt{synthetic\_2d}, tab Phân bố $m_i$ \& Hình 1, tab Hội tụ $J(U,V)$, bảng chỉnh $m_i$ thủ công) vào \texttt{figures/module3/} và thay thế khung giữ chỗ ở Hình~\ref{fig:m3-ui-overview}.
+\end{todobox}

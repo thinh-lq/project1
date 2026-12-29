@@ -1,0 +1,74 @@
+% ==============================================================================
+% Chương 4: Module 2 — Dữ liệu & Đánh giá hiệu năng
+% CHỦ SỞ HỮU: NGƯỜI 2 (chỉ Người 2 sửa file này để tránh xung đột Git)
+% ==============================================================================
+\chapter{Module 2: Dữ liệu và đánh giá hiệu năng}
+\label{chap:module2}
+
+\begin{todobox}[Người 2 (\MemberTwoName)]
+Khung chương này đã được dựng chính xác theo mã nguồn \texttt{modules/module2\_data\_eval/}. Bạn hãy bổ sung: (1) giải thích chi tiết hơn các quyết định xử lý biên trong \texttt{datasets.py} và \texttt{metrics.py}; (2) mô tả phần mở rộng (nếu có, ví dụ thêm bộ dữ liệu ECOLI và HEART từ UCI); (3) hình ảnh/biểu đồ phân bố dữ liệu nếu cần (đặt trong \texttt{figures/module2/}).
+\end{todobox}
+
+\section{Vai trò và cấu trúc của Module 2}
+Module 2 (\texttt{modules/module2\_data\_eval/}) đảm nhiệm toàn bộ khâu cung cấp dữ liệu đầu vào và đánh giá định lượng chất lượng phân cụm, tuân thủ hợp đồng dữ liệu \texttt{DatasetBundle} và \texttt{MetricsResult} trong \texttt{modules/contracts.py}. Cấu trúc tệp gồm:
+\begin{itemize}
+    \item \texttt{datasets.py}: quản lý 5 bộ dữ liệu mẫu (3 bộ chuẩn UCI và 2 bộ 2D tổng hợp) và bộ phân tích cú pháp tệp CSV/TXT/TSV/khoảng trắng.
+    \item \texttt{metrics.py}: cài đặt đầy đủ 5 độ đo đánh giá phân cụm (DB, ASWC, PBM, RI, MA) cùng hàm căn chỉnh nhãn tối ưu Hungarian.
+    \item \texttt{\_\_init\_\_.py}: công bố API public của module.
+    \item \texttt{test\_module2.py}: kiểm thử độc lập bộ dữ liệu mẫu, parser CSV và độ đo đánh giá.
+\end{itemize}
+
+\section{Quản lý bộ dữ liệu mẫu (\texttt{datasets.py})}
+Hệ thống cung cấp sẵn 5 bộ dữ liệu thông qua hai hàm \texttt{list\_builtin\_datasets} và \texttt{load\_builtin\_dataset}, được tóm tắt tại Bảng~\ref{tab:m2-datasets}.
+
+\begin{table}[H]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{Danh sách các bộ dữ liệu tích hợp trong Module 2}
+\label{tab:m2-datasets}
+\begin{tabular}{L{2.8cm} C{1.1cm} C{1.1cm} C{1.0cm} C{2.6cm} L{4.5cm}}
+\toprule
+\textbf{Bộ dữ liệu} & \textbf{$N$} & \textbf{$d$} & \textbf{$C$} & \textbf{Tham số gợi ý} & \textbf{Mục đích} \\
+\midrule
+\texttt{synthetic\_2d} & 182 & 2 & 3 & $(1.2, 5.0, 1.0)$ & Minh họa mật độ không đều, điểm biên và nhiễu. \\
+\texttt{synthetic\_fig2} & 140 & 2 & 2 & $(1.2, 6.0, 1.5)$ & Minh họa 2 cụm lệch kích thước (Hình 2 bài báo \cite{khang2020mcfcm}). \\
+\texttt{iris} (UCI) & 150 & 4 & 3 & $(1.1, 9.1, 2.5)$ & Đối chiếu Bảng 5 bài báo \cite{khang2020mcfcm}. \\
+\texttt{wine} (UCI) & 178 & 13 & 3 & $(1.1, 6.1, 0.7)$ & Đối chiếu Bảng 6 bài báo \cite{khang2020mcfcm}. \\
+\texttt{wdbc} (UCI) & 569 & 30 & 2 & $(3.1, 9.1, 0.7)$ & Đối chiếu Bảng 4 bài báo \cite{khang2020mcfcm}. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{todobox}[Người 2 --- Dữ liệu mở rộng]
+Nếu nhóm có bổ sung thêm 2 bộ dữ liệu \textbf{ECOLI} ($N=336, d=7, C=8$) và \textbf{HEART} ($N=303, d=13, C=2$) từ UCI \cite{uci2013repository} cho đủ 5 bộ trong Bảng 1 bài báo \cite{khang2020mcfcm}, hãy cập nhật thêm 2 dòng vào Bảng~\ref{tab:m2-datasets} và mô tả cách tải/làm sạch dữ liệu tại đây.
+\end{todobox}
+
+\section{Bộ phân tích tệp CSV/TXT/TSV đầu vào}
+Hàm \texttt{parse\_csv\_text} hỗ trợ người dùng tải dữ liệu tùy ý theo định dạng văn bản với các cơ chế tự động:
+\begin{enumerate}
+    \item \textbf{Tự nhận diện dấu phân cách:} Kiểm tra lần lượt dấu phẩy (\texttt{,}), chấm phẩy (\texttt{;}), tab (\texttt{\textbackslash t}) và khoảng trắng.
+    \item \textbf{Tự nhận diện dòng tiêu đề (\textit{header}):} So sánh số lượng giá trị chuyển đổi được sang kiểu số thực giữa dòng đầu tiên và dòng thứ hai.
+    \item \textbf{Tự nhận diện cột nhãn:} Nếu người dùng không chỉ định \texttt{label\_column} và cột cuối cùng chứa giá trị không phải số, tự động tách làm nhãn lớp và ánh xạ sang số nguyên $0, 1, \dots, K-1$.
+    \item \textbf{Kiểm tra dữ liệu lỗi:} Báo lỗi rõ ràng khi tệp có ít hơn 2 dòng hợp lệ, thiếu cột thuộc tính dạng số hoặc chứa giá trị không chuyển đổi được thành số ở cột thuộc tính.
+\end{enumerate}
+
+% TODO [NGƯỜI 2]: Có thể chèn sơ đồ luồng xử lý của parse_csv_text và ví dụ tệp sample_data.csv
+
+\section{Cài đặt 5 độ đo hiệu năng phân cụm (\texttt{metrics.py})}
+Toàn bộ 5 độ đo được tính đồng thời thông qua hàm \texttt{evaluate\_clustering(X, pred\_labels, true\_labels)} (riêng RI và MA chỉ trả về giá trị số khi dữ liệu có nhãn gốc). Chi tiết cài đặt như sau:
+
+\begin{itemize}
+    \item \textbf{Davies--Bouldin (\texttt{davies\_bouldin\_index}, $\downarrow$):} Tính độ phân tán trung bình $\bar{d}_j$ của từng cụm tới tâm cụm $\mu_j$, lấy tỷ lệ xấu nhất $\max_{k \ne j} (\bar{d}_j + \bar{d}_k)/\|\mu_j - \mu_k\|_2$ và lấy trung bình trên $C$ cụm. Trả về \texttt{None} nếu số cụm nhỏ hơn 2 hoặc hai tâm cụm trùng nhau.
+    \item \textbf{Alternative Silhouette Width Criterion (\texttt{alternative\_silhouette\_width\_criterion}, $\uparrow$):} Tính ma trận khoảng cách cặp, xác định khoảng cách nội cụm trung bình $a_i$ và khoảng cách liên cụm nhỏ nhất $b_i$, sau đó tính trung bình $b_i / (a_i + \varepsilon)$ với $\varepsilon = 10^{-6}$ (khuyến nghị của Vendramin et al. \cite{vendramin2010validity}).
+    \item \textbf{PBM Index (\texttt{pbm\_index}, $\uparrow$):} Tính tổng khoảng cách tới tâm toàn cục $E_1$, tổng khoảng cách nội cụm $E_C$ và khoảng cách lớn nhất giữa hai tâm cụm $D_C$, trả về $\bigl(\frac{1}{C} \cdot \frac{E_1}{E_C} \cdot D_C\bigr)^2$.
+    \item \textbf{Rand Index (\texttt{rand\_index}, $\uparrow$):} Duyệt nửa trên ma trận cặp phần tử (\texttt{np.triu\_indices}) để đếm số cặp cùng nhóm ở cả hai phân hoạch ($f_{11}$) và khác nhóm ở cả hai phân hoạch ($f_{00}$), chia cho tổng số cặp $\binom{N}{2}$.
+    \item \textbf{Mean Accuracy (\texttt{mean\_accuracy}, $\uparrow$):} Lập ma trận đồng xuất hiện kích thước $(\text{số lớp thật} \times \text{số cụm dự đoán})$ và giải bài toán gán tối ưu bằng thuật toán Hungarian \cite{kuhn1955hungarian} thông qua \texttt{scipy.optimize.linear\_sum\_assignment}.
+\end{itemize}
+
+\section{Căn chỉnh nhãn để so sánh hai phân hoạch}
+Do chỉ số nhãn cụm giữa FCM và MC-FCM có thể bị hoán vị (ví dụ cụm $0$ của FCM tương ứng cụm $2$ của MC-FCM), hàm \texttt{align\_and\_compare\_labels} xây dựng ma trận giao giữa hai phân hoạch và sử dụng thuật toán Hungarian để ánh xạ tối ưu nhãn của phân hoạch thứ hai theo phân hoạch tham chiếu. Nhờ vậy, hệ thống xác định chính xác danh sách chỉ số (\texttt{changed\_indices}), số lượng (\texttt{changed\_count}) và tỷ lệ điểm thực sự đổi cụm (\texttt{changed\_ratio}) để Module 3 đánh dấu trực quan trên biểu đồ.
+
+\begin{todobox}[Người 2 --- Đề xuất bổ sung phân tích]
+Bạn có thể bổ sung thêm: (a) nhận xét về độ nhạy của từng độ đo nội tại (DB, ASWC, PBM) khi dữ liệu chưa chuẩn hóa so với đã chuẩn hóa; (b) trích đoạn mã nguồn tiêu biểu của \texttt{metrics.py}; (c) sơ đồ minh họa ma trận nhầm lẫn khi khớp nhãn Hungarian.
+\end{todobox}

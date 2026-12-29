@@ -1,0 +1,126 @@
+% ==============================================================================
+% Chương 2: Cơ sở lý thuyết (Dùng chung — trích từ 2 bài báo gốc)
+% ==============================================================================
+\chapter{Cơ sở lý thuyết}
+\label{chap:background}
+
+\section{Bài toán phân cụm mờ và vai trò của hệ số mờ hóa}
+Cho tập dữ liệu gồm $N$ phần tử $X = \{X_1, X_2, \dots, X_N\} \subset \mathbb{R}^{d}$, cần phân hoạch $X$ thành $C$ cụm ($2 \le C \le N$). Khác với phân cụm cứng (mỗi điểm chỉ thuộc đúng một cụm với nhãn nhị phân $\{0,1\}$), phân cụm mờ biểu diễn kết quả bằng ma trận độ thuộc $U = [U(i,k)]_{N \times C}$ thỏa mãn các ràng buộc:
+\begin{equation}
+\begin{gathered}
+    0 \le U(i,k) \le 1 \quad \forall i = 1,\dots,N,\; \forall k = 1,\dots,C, \\
+    \sum_{k=1}^{C} U(i,k) = 1 \quad \forall i = 1,\dots,N, \qquad
+    \sum_{i=1}^{N} U(i,k) > 0 \quad \forall k = 1,\dots,C.
+\end{gathered}
+\end{equation}
+
+Tham số mũ mờ hóa $m > 1$ điều khiển mức độ ``dứt khoát'' hay ``mờ'' của phân hoạch:
+\begin{itemize}
+    \item Khi $m \to 1^+$: đường cong độ thuộc rất dốc, kết quả tiến gần phân cụm cứng (các phần tử ở gần tâm nào có $U \approx 1$ tại tâm đó), giúp phân tách rõ và hội tụ nhanh.
+    \item Khi $m$ lớn (ví dụ $m = 5$ hay $10$): đường cong độ thuộc thoải hơn, độ thuộc phân bố đều giữa các cụm, giúp các điểm ở vùng ranh giới hoặc nhiễu linh hoạt hơn và ít làm lệch tâm cụm.
+\end{itemize}
+
+\section{Thuật toán FCM chuẩn}
+Theo Bezdek và cộng sự (1984) \cite{bezdek1984fcm} và trình bày tại Mục 2.1 bài báo Khang và cộng sự (2020) \cite{khang2020mcfcm}, thuật toán FCM chuẩn tối thiểu hóa hàm mục tiêu:
+\begin{equation}
+    J(U, V) = \sum_{i=1}^{N} \sum_{k=1}^{C} U(i, k)^{m} \, D(i, k)^{2},
+    \label{eq:fcm-obj}
+\end{equation}
+trong đó $V = \{V_1, \dots, V_C\}$ là tập tâm cụm và $D(i,k) = \|X_i - V_k\|_2$ là khoảng cách Euclid từ điểm $X_i$ tới tâm $V_k$.
+
+Bằng phương pháp nhân tử Lagrange, điều kiện cần để cực tiểu hóa $J(U,V)$ cho hai công thức cập nhật luân phiên:
+\begin{align}
+    U(i, k) &= \left[ \sum_{j=1}^{C} \left( \frac{D(i, k)}{D(i, j)} \right)^{\frac{2}{m - 1}} \right]^{-1}, \label{eq:fcm-u} \\
+    V_k &= \frac{\sum_{i=1}^{N} U(i, k)^{m} \, X_i}{\sum_{i=1}^{N} U(i, k)^{m}}. \label{eq:fcm-v}
+\end{align}
+Vòng lặp dừng khi $\|V^{(l+1)} - V^{(l)}\| < \varepsilon$ với ngưỡng hội tụ $\varepsilon > 0$ cho trước.
+
+\begin{remark}
+Trong bài báo gốc \cite{khang2020mcfcm}, phần diễn giải có một số lỗi đánh máy nhỏ (như viết $D(i,k)=\|X_i - V_k\|^2$ dù công thức mục tiêu vẫn dùng $D(i,k)^2$, hoặc in ngược dấu bất đẳng thức ở điều kiện dừng). Khi cài đặt, nhóm sử dụng đúng dạng toán học chuẩn là $D(i,k)=\|X_i - V_k\|_2$ và dừng khi $\|V^{(l+1)} - V^{(l)}\| < \varepsilon$.
+\end{remark}
+
+\section{Thuật toán đối chứng FCMT2I}
+Thuật toán \textbf{FCMT2I} (\textit{Interval Type-2 Fuzzy C-Means}) do Hwang và Rhee đề xuất năm 2007 \cite{hwang2007it2fcm} mở rộng hệ số mờ hóa $m$ thành một khoảng $[m_L, m_U]$ thay vì một giá trị cố định. Ở mỗi vòng lặp:
+\begin{enumerate}
+    \item Tính hai giá trị độ thuộc với $m_L$ và $m_U$ để tạo ra khoảng độ thuộc $[\underline{u}(i,k), \overline{u}(i,k)]$ cho mỗi cặp $(i, k)$;
+    \item Do trọng số nằm trong một khoảng, tâm cụm thu được là một khoảng $[v_k^L, v_k^R]$ và cần thực hiện \textbf{giảm kiểu} (\textit{type-reduction}) bằng thuật toán Karnik--Mendel \cite{wu2007ekm} để tìm hai đầu mút cực tiểu/cực đại;
+    \item Giải mờ tâm cụm bằng trung bình $V_k = \frac{1}{2}(v_k^L + v_k^R)$.
+\end{enumerate}
+Nhược điểm chính của FCMT2I là phải chạy giảm kiểu lặp lại trong từng vòng lặp chính, dẫn đến thời gian thực thi cao hơn đáng kể khi $N$ hoặc $d$ lớn.
+
+\section{Thuật toán MC-FCM (Khang et al., 2020)}
+\label{sec:bg-mcfcm}
+
+\subsection{Xác định đa hệ số mờ hóa \texorpdfstring{$m_i$}{m\_i} theo mật độ lân cận}
+Thay vì dùng chung một giá trị $m$, MC-FCM \cite{khang2020mcfcm} gán cho mỗi phần tử $X_i$ một hệ số riêng $m_i \in [m_L, m_U]$ ($1 < m_L \le m_U$) được tính \textbf{một lần duy nhất trước khi lặp}:
+\begin{enumerate}
+    \item Tính ma trận khoảng cách Euclid giữa mọi cặp phần tử: $\delta_{ij} = \|X_i - X_j\|_2$ ($1 \le i,j \le N$).
+    \item Với mỗi hàng $i$, lấy $k = \lfloor N/C \rfloor$ khoảng cách nhỏ nhất $\delta'_{i1} \le \delta'_{i2} \le \dots \le \delta'_{ik}$ và tính chỉ số mật độ cục bộ:
+    \begin{equation}
+        \delta_i^* = \sum_{j=1}^{k} \delta'_{ij}.
+        \label{eq:delta-star}
+    \end{equation}
+    Điểm nằm trong vùng lõi cụm dày đặc sẽ có $\delta_i^*$ nhỏ; ngược lại, điểm ở vùng biên hoặc nhiễu cô lập sẽ có $\delta_i^*$ lớn.
+    \item Đặt $\delta_{\min} = \min_i \delta_i^*$ và $\delta_{\max} = \max_i \delta_i^*$, ánh xạ $\delta_i^*$ sang $[m_L, m_U]$ theo tham số độ lệch $\alpha > 0$:
+    \begin{equation}
+        m_i = m_L + (m_U - m_L) \left( \frac{\delta_i^* - \delta_{\min}}{\delta_{\max} - \delta_{\min}} \right)^{\alpha}.
+        \label{eq:mcfcm-mi}
+    \end{equation}
+\end{enumerate}
+
+Ý nghĩa của tham số $\alpha$:
+\begin{itemize}
+    \item $\alpha = 1$: ánh xạ tuyến tính từ $[\delta_{\min}, \delta_{\max}]$ sang $[m_L, m_U]$;
+    \item $\alpha < 1$: phân bố $m_i$ lệch về $m_U$ (nhiều điểm có độ mờ cao hơn);
+    \item $\alpha > 1$: phân bố $m_i$ lệch về $m_L$ (đa số điểm lõi rõ nét, chỉ một số điểm biên/nhiễu xa nhất có $m_i$ gần $m_U$).
+\end{itemize}
+
+\subsection{Hàm mục tiêu và dẫn xuất công thức cập nhật}
+Thay $m$ hằng số trong \eqref{eq:fcm-obj} bằng $m_i$ riêng của từng phần tử:
+\begin{equation}
+    J(U, V) = \sum_{i=1}^{N} \sum_{k=1}^{C} U(i, k)^{m_i} \, D(i, k)^{2}.
+    \label{eq:mcfcm-obj}
+\end{equation}
+Xét hàm Lagrange với nhân tử $\lambda_i$ cho ràng buộc tổng độ thuộc bằng $1$:
+\begin{equation}
+    \mathcal{L}(U, V, \lambda) = \sum_{i=1}^{N} \sum_{k=1}^{C} U(i, k)^{m_i} \, D(i, k)^{2}
+    - \sum_{i=1}^{N} \lambda_i \left( \sum_{k=1}^{C} U(i, k) - 1 \right).
+\end{equation}
+Giải hệ điều kiện cực trị $\partial \mathcal{L} / \partial V_k = 0$ và $\partial \mathcal{L} / \partial U(i,k) = 0$ thu được:
+\begin{align}
+    V_k &= \frac{\sum_{i=1}^{N} U(i, k)^{m_i} \, X_i}{\sum_{i=1}^{N} U(i, k)^{m_i}}, \label{eq:mcfcm-v} \\
+    U(i, k) &= \left[ \sum_{j=1}^{C} \left( \frac{D(i, k)}{D(i, j)} \right)^{\frac{2}{m_i - 1}} \right]^{-1}. \label{eq:mcfcm-u}
+\end{align}
+Vì các giá trị $m_i$ được cố định trước vòng lặp chính, mỗi bước cập nhật $U$ và $V$ đều đảm bảo làm hàm mục tiêu $J(U,V)$ giảm đơn điệu và hội tụ tới cực tiểu cục bộ.
+
+\section{Tiêu chí đánh giá hiệu năng phân cụm}
+\label{sec:bg-metrics}
+Theo Mục 4 của Khang và cộng sự (2020) \cite{khang2020mcfcm} và khảo sát quy mô lớn trên 40 tiêu chí của Vendramin và cộng sự (2010) \cite{vendramin2010validity}, đề tài sử dụng đồng thời 5 độ đo (3 nội tại không cần nhãn và 2 ngoại tại cần nhãn thật), tổng hợp tại Bảng~\ref{tab:metrics-overview}.
+
+\begin{table}[H]
+\centering
+\caption{Tổng hợp 5 tiêu chí đánh giá chất lượng phân cụm}
+\label{tab:metrics-overview}
+\begin{tabular}{L{1.8cm} L{2.1cm} C{1.5cm} L{6.2cm} C{2.2cm}}
+\toprule
+\textbf{Độ đo} & \textbf{Phân loại} & \textbf{Hướng tốt} & \textbf{Công thức chính} & \textbf{Độ phức tạp} \\
+\midrule
+\textbf{DB} \cite{davies1979db} & Nội tại & $\downarrow$ &
+$\displaystyle\frac{1}{C}\sum_{j=1}^{C}\max_{k\ne j}\frac{\bar{d}_j + \bar{d}_k}{d_{j,k}}$ & $O(d(C^2+N))$ \\[10pt]
+\textbf{ASWC} \cite{vendramin2010validity} & Nội tại & $\uparrow$ &
+$\displaystyle\frac{1}{N}\sum_{i=1}^{N}\frac{b_{k,i}}{a_{k,i}+\varepsilon}$ ($\varepsilon=10^{-6}$) & $O(dN^2)$ \\[10pt]
+\textbf{PBM} \cite{pakhira2004pbm} & Nội tại & $\uparrow$ &
+$\displaystyle\left(\frac{1}{C}\cdot\frac{E_1}{E_C}\cdot D_C\right)^2$ & $O(d(C^2+N))$ \\[10pt]
+\textbf{RI} \cite{rand1971ri} & Ngoại tại & $\uparrow$ &
+$\displaystyle\frac{f_{11} + f_{00}}{N(N-1)/2}$ & $O(N^2)$ \\[10pt]
+\textbf{MA} \cite{khang2020mcfcm} & Ngoại tại & $\uparrow$ &
+Tỷ lệ khớp đúng lớp thật sau ghép cặp tối ưu Hungarian \cite{kuhn1955hungarian} & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Nghiên cứu của Vendramin và cộng sự \cite{vendramin2010validity} cũng nhấn mạnh hai lưu ý thực nghiệm quan trọng đã được áp dụng trực tiếp vào thiết kế hệ thống:
+\begin{enumerate}
+    \item Không nên dựa vào duy nhất một chỉ số mà cần đánh giá đồng thời nhiều độ đo nội tại và ngoại tại;
+    \item Cần hỗ trợ \textbf{chạy nhiều lần với các tâm khởi tạo khác nhau} và chú ý đến \textbf{chuẩn hóa dữ liệu} (đặc biệt khi dùng hằng số ổn định $\varepsilon = 10^{-6}$ trong ASWC).
+\end{enumerate}

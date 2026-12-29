@@ -1,0 +1,69 @@
+% ==============================================================================
+% Mục 6.1: Thực nghiệm & đánh giá Module 1
+% CHỦ SỞ HỮU: NGƯỜI 1 (chỉ Người 1 sửa file này)
+% ==============================================================================
+\section{Thực nghiệm và đánh giá Module 1 (Thuật toán \& Tiền xử lý)}
+\label{sec:exp-m1}
+
+\subsection{Kết quả kiểm thử đơn vị độc lập}
+Bộ kiểm thử \texttt{modules/module1\_algorithm/test\_module1.py} đã được mở rộng từ 3 lên \textbf{8 kịch bản kiểm thử độc lập} và toàn bộ đều đạt trạng thái \texttt{PASS}: kiểm tra khoảng cách cặp và mật độ $\delta_i^*$, tính hội tụ đơn điệu của $J(U,V)$, tính ổn định số học khi $m_i \to 1^+$ và dữ liệu quy mô lớn ($10^6$), tính suy biến FCMT2I/MC-FCM về FCM chuẩn khi $m_L = m_U$, cơ chế \texttt{run\_multistart}, nghịch đảo chuẩn hóa \textit{round-trip}, chiếu PCA 2D với các trường hợp biên (1D/2D/$n$D) và kiểm tra ngoại lệ đầu vào.
+
+\subsection{So sánh hiệu năng tính hệ số mờ hóa \texorpdfstring{$m_i$}{m\_i}}
+Trên bộ dữ liệu WDBC ($N=569, d=30$):
+\begin{itemize}
+    \item Cách cài đặt cũ (tensor 3D $O(N^2 d)$ và \texttt{np.sort}): \textbf{20{,}42 ms/lần}.
+    \item Cách cài đặt tối ưu (bộ nhớ $O(N^2)$ và \texttt{np.partition}): \textbf{2{,}91 ms/lần} (\textbf{nhanh hơn 7{,}03$\times$}).
+\end{itemize}
+
+\subsection{Thực nghiệm đối chiếu FCM vs MC-FCM vs FCMT2I}
+Thử nghiệm được thực hiện với cùng tâm khởi tạo $V^{(0)}$ (\texttt{seed=42}) và các tham số $(m_L, m_U, \alpha)$ khuyến nghị từ Bảng 4--6 của bài báo Khang và cộng sự (2020) \cite{khang2020mcfcm}. Kết quả trình bày tại Bảng~\ref{tab:m1-benchmark}.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\caption{Kết quả đối chiếu FCM, MC-FCM và FCMT2I trên 3 bộ dữ liệu chuẩn UCI (\texttt{seed=42})}
+\label{tab:m1-benchmark}
+\begin{tabular}{L{2.0cm} L{1.85cm} C{0.9cm} C{1.55cm} C{1.15cm} C{1.15cm} C{2.0cm} C{1.15cm} C{1.15cm}}
+\toprule
+\textbf{Dataset} & \textbf{Thuật toán} & \textbf{Vòng} & \textbf{Thời gian} & \textbf{DB $\downarrow$} & \textbf{ASWC $\uparrow$} & \textbf{PBM $\uparrow$} & \textbf{RI $\uparrow$} & \textbf{MA $\uparrow$} \\
+\midrule
+\multirow{3}{*}{\shortstack[l]{\textbf{IRIS}\\$(1.1,9.1,2.5)$}}
+ & FCM ($m=2$) & 21  & 1{,}43 ms  & 0{,}6692 & 2{,}9750 & 24{,}75 & 0{,}8797 & 0{,}8933 \\
+ & \textbf{MC-FCM} & 230 & 13{,}31 ms & 0{,}6916 & 2{,}8770 & 22{,}87 & \textbf{0{,}9124} & \textbf{0{,}9267} \\
+ & FCMT2I      & 12  & 6{,}31 ms  & \textbf{0{,}6660} & \textbf{2{,}9854} & \textbf{24{,}89} & 0{,}8737 & 0{,}8867 \\
+\midrule
+\multirow{3}{*}{\shortstack[l]{\textbf{WINE}\\$(1.1,6.1,0.7)$}}
+ & FCM ($m=2$) & 56  & 5{,}81 ms   & 0{,}5394 & 2{,}6201 & \textbf{469\,183{,}05} & 0{,}7105 & 0{,}6854 \\
+ & \textbf{MC-FCM} & \textbf{31} & \textbf{3{,}01 ms} & \textbf{0{,}5283} & 2{,}6032 & 440\,088{,}79 & \textbf{0{,}7321} & \textbf{0{,}7247} \\
+ & FCMT2I      & 63  & 120{,}57 ms & 0{,}5531 & \textbf{2{,}6295} & 431\,553{,}55 & 0{,}6880 & 0{,}5787 \\
+\midrule
+\multirow{3}{*}{\shortstack[l]{\textbf{WDBC}\\$(3.1,9.1,0.7)$}}
+ & FCM ($m=2$) & 26  & 5{,}42 ms   & \textbf{0{,}5044} & \textbf{4{,}3169} & \textbf{1\,581\,515{,}56} & 0{,}7504 & 0{,}8541 \\
+ & \textbf{MC-FCM} & 63  & 13{,}09 ms  & 0{,}5864 & 4{,}0941 & 1\,116\,467{,}94 & \textbf{0{,}8336} & \textbf{0{,}9086} \\
+ & FCMT2I      & 34  & 107{,}46 ms & 0{,}5075 & 4{,}3161 & 1\,564\,457{,}25 & 0{,}7579 & 0{,}8594 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Nhận xét và đối chiếu với bài báo gốc}
+\begin{itemize}
+    \item Độ chính xác ngoại tại (\textbf{RI} và \textbf{MA}) của \textbf{MC-FCM cao nhất trên cả 3/3 bộ dữ liệu} và khớp rất sát với số liệu công bố trong bài báo gốc \cite{khang2020mcfcm} (Bảng~\ref{tab:m1-paper-compare}).
+    \item Trên WINE và WDBC, \textbf{MC-FCM nhanh hơn FCMT2I khoảng $40\times$ và $8\times$} tương ứng, chứng minh trực tiếp luận điểm thiết kế của Khang và cộng sự: tính $m_i$ cố định một lần trước vòng lặp giảm chi phí vượt trội so với giảm kiểu Karnik--Mendel lặp lại ở từng vòng lặp.
+    \item Các giá trị độ đo nội tại (DB, ASWC, PBM) có khác biệt số tuyệt đối so với bài báo 2020 do bài báo gốc triển khai bằng ngôn ngữ khác và có thể khác cách chuẩn hóa/khởi tạo; đồng thời bộ tham số $(m_L, m_U, \alpha)$ dùng ở trên là cấu hình tối ưu cho \textbf{MA} (kịch bản iii trong bài báo).
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Đối chiếu chỉ số Mean Accuracy (MA) của MC-FCM với bài báo gốc \cite{khang2020mcfcm}}
+\label{tab:m1-paper-compare}
+\begin{tabular}{L{2.5cm} C{3.0cm} C{3.0cm} C{3.0cm}}
+\toprule
+\textbf{Bộ dữ liệu} & \textbf{Tham số $(m_L, m_U, \alpha)$} & \textbf{Bài báo gốc (MA)} & \textbf{Hệ thống cài đặt (MA)} \\
+\midrule
+IRIS & $(1{,}1,\; 9{,}1,\; 2{,}5)$ & 0{,}9333 & 0{,}9267 \\
+WINE & $(1{,}1,\; 6{,}1,\; 0{,}7)$ & 0{,}7303 & 0{,}7247 \\
+WDBC & $(3{,}1,\; 9{,}1,\; 0{,}7)$ & 0{,}9104 & 0{,}9086 \\
+\bottomrule
+\end{tabular}
+\end{table}

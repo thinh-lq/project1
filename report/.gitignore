@@ -1,0 +1,18 @@
+# File sinh tự động khi biên dịch LaTeX (tránh commit gây xung đột Git)
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.lof
+*.log
+*.lot
+*.out
+*.synctex.gz
+*.toc
+*.nav
+*.snm
+*.vrb
+*.bcf
+*.run.xml
+main.pdf

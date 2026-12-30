@@ -169,9 +169,9 @@ Nhằm bảo đảm tính mô-đun hóa, dễ kiểm chứng và dễ mở rộn
     \item \texttt{ma.py} (\texttt{mean\_accuracy}): lập bảng đếm giao giữa lớp thật và cụm dự đoán rồi gọi \texttt{scipy.optimize.linear\_sum\_assignment(-bang)} giải bài toán gán tối ưu Hungarian \cite{kuhn1955hungarian}.
 \end{itemize}
 
-Đoạn mã~\ref{lst:m2-db-ma} minh họa cài đặt tường minh, bám sát công thức toán học của \texttt{db.py} và \texttt{ma.py}.
+Các đoạn mã~\ref{lst:m2-db-pbm}, \ref{lst:m2-aswc} và \ref{lst:m2-ri-ma} trình bày đầy đủ cài đặt tường minh, bám sát công thức toán học của cả 5 độ đo cốt lõi (3 độ đo nội tại \texttt{db.py}, \texttt{pbm.py}, \texttt{aswc.py} và 2 độ đo ngoại tại \texttt{ri.py}, \texttt{ma.py}).
 
-\begin{lstlisting}[caption={Cài đặt chỉ số Davies--Bouldin (\texttt{metrics/db.py}) và Mean Accuracy (\texttt{metrics/ma.py})}, label={lst:m2-db-ma}]
+\begin{lstlisting}[caption={Cài đặt chỉ số Davies--Bouldin (\texttt{metrics/db.py}) và PBM (\texttt{metrics/pbm.py})}, label={lst:m2-db-pbm}]
 # --- Trong modules/module2_data_eval/metrics/db.py ---
 def davies_bouldin_index(X, labels):
     X, labels = np.asarray(X, dtype=float), np.asarray(labels)
@@ -197,6 +197,84 @@ def davies_bouldin_index(X, labels):
             max_ty_le = max(max_ty_le, (d_bar[j] + d_bar[k]) / kc)
         danh_sach_Dj.append(max_ty_le)
     return float(np.mean(danh_sach_Dj))
+
+# --- Trong modules/module2_data_eval/metrics/pbm.py ---
+def pbm_index(X, labels):
+    X, labels = np.asarray(X, dtype=float), np.asarray(labels)
+    cac_cum = np.unique(labels)
+    so_cum = len(cac_cum)
+    if so_cum < 2:
+        return None
+    tam_chung = np.mean(X, axis=0)
+    E_1 = float(np.sum(np.linalg.norm(X - tam_chung, axis=1)))
+    tam_cum, E_C = [], 0.0
+    for cum in cac_cum:
+        diem_trong_cum = X[labels == cum]
+        tam = np.mean(diem_trong_cum, axis=0)
+        tam_cum.append(tam)
+        E_C += float(np.sum(np.linalg.norm(diem_trong_cum - tam, axis=1)))
+    if E_C <= 1e-12:
+        return None
+    D_C = 0.0
+    for j in range(so_cum):
+        for k in range(j + 1, so_cum):
+            kc = float(np.linalg.norm(tam_cum[j] - tam_cum[k]))
+            if kc > D_C:
+                D_C = kc
+    return float(((1.0 / so_cum) * (E_1 / E_C) * D_C) ** 2)
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Cài đặt chỉ số ASWC (\texttt{metrics/aswc.py})}, label={lst:m2-aswc}]
+# --- Trong modules/module2_data_eval/metrics/aswc.py ---
+def alternative_silhouette_width_criterion(X, labels, eps=1e-6):
+    X, labels = np.asarray(X, dtype=float), np.asarray(labels)
+    cac_cum = np.unique(labels)
+    if len(cac_cum) < 2:
+        return None
+    dist = cdist(X, X, metric="euclidean")
+    so_diem = len(X)
+    vi_tri_cum = {cum: np.where(labels == cum)[0] for cum in cac_cum}
+    tong_diem = 0.0
+    for i in range(so_diem):
+        cum_hien_tai = labels[i]
+        cung_cum = vi_tri_cum[cum_hien_tai]
+        if len(cung_cum) <= 1:
+            a_i = 0.0
+        else:
+            a_i = np.sum(dist[i, cung_cum]) / (len(cung_cum) - 1)
+        b_i = float("inf")
+        for cum_khac in cac_cum:
+            if cum_khac == cum_hien_tai:
+                continue
+            kc_trung_binh = np.mean(dist[i, vi_tri_cum[cum_khac]])
+            if kc_trung_binh < b_i:
+                b_i = kc_trung_binh
+        tong_diem += b_i / (a_i + eps)
+    return float(tong_diem / so_diem)
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Cài đặt hai chỉ số ngoại tại Rand Index (\texttt{metrics/ri.py}) và Mean Accuracy (\texttt{metrics/ma.py})}, label={lst:m2-ri-ma}]
+# --- Trong modules/module2_data_eval/metrics/ri.py ---
+def _so_cap(k):
+    return k * (k - 1) // 2
+
+def rand_index(true_labels, pred_labels):
+    true_labels, pred_labels = np.asarray(true_labels), np.asarray(pred_labels)
+    N = len(true_labels)
+    if N < 2:
+        return None
+    lop_that, cum_dd = np.unique(true_labels), np.unique(pred_labels)
+    bang = np.zeros((len(lop_that), len(cum_dd)), dtype=int)
+    for i, lop in enumerate(lop_that):
+        for j, cum in enumerate(cum_dd):
+            bang[i, j] = np.sum((true_labels == lop) & (pred_labels == cum))
+    tong_cap = _so_cap(N)
+    f11 = int(sum(_so_cap(int(o)) for o in bang.ravel()))
+    cung_lop = int(sum(_so_cap(int(s)) for s in np.sum(bang, axis=1)))
+    cung_cum = int(sum(_so_cap(int(s)) for s in np.sum(bang, axis=0)))
+    f10, f01 = cung_lop - f11, cung_cum - f11
+    f00 = tong_cap - (f11 + f10 + f01)
+    return float((f11 + f00) / tong_cap)
 
 # --- Trong modules/module2_data_eval/metrics/ma.py ---
 def mean_accuracy(true_labels, pred_labels):

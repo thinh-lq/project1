@@ -19,7 +19,7 @@ Bộ kiểm thử đơn vị độc lập của Module 1 gồm \textbf{10 ca ki�
 Nhờ tránh cấp phát tensor ba chiều $(N, N, d)$ và thay sắp xếp toàn phần bằng \texttt{np.partition}, bước chọn láng giềng đạt độ phức tạp $O(N^2)$ theo thiết kế lý thuyết. Trên bộ dữ liệu lớn nhất trong thực nghiệm là \textbf{WDBC} ($N = 569, d = 30$), bộ nhớ đỉnh giảm từ $160{,}59$~MB xuống \textbf{$28{,}80$~MB} ($\approx 5{,}58\times$) so với cách cài đặt ngây thơ (tensor 3D + \texttt{np.sort}), trong khi thời gian tiền tính tương đương ($\approx 16{,}69$~ms so với $15{,}52$~ms, đo trung bình 20 lượt sau làm nóng) và chỉ thực hiện \emph{một lần duy nhất} trước vòng lặp chính.
 
 \subsection{Thực nghiệm đối chiếu FCM, MC-FCM và FCMT2I}
-Thử nghiệm được thực hiện trên cùng tập tâm khởi tạo ban đầu $V^{(0)}$ (\texttt{kmeans++}, \texttt{seed=42}, $\varepsilon = 10^{-5}$ chuẩn hóa theo \textit{scale} dữ liệu) với các bộ tham số $(m_L, m_U, \alpha)$ khuyến nghị từ Bảng~4--6 trong công bố của \AdvisorTitle\ \AdvisorName\ và cộng sự (2020) \cite{khang2020mcfcm}. Thời gian chạy được đo trung bình qua \textbf{5 lượt} sau 1 lượt làm nóng và dùng chung cùng một nguồn số liệu cho cả Bảng~\ref{tab:m1-benchmark} lẫn Hình~\ref{fig:m1-benchmark-chart}.
+Thử nghiệm được thực hiện trên cùng tập tâm khởi tạo ban đầu $V^{(0)}$ (\texttt{kmeans++}, \texttt{seed=42}, $\varepsilon = 10^{-5}$ chuẩn hóa theo \textit{scale} dữ liệu) với các bộ tham số $(m_L, m_U, \alpha)$ khuyến nghị từ Bảng~4--6 trong công bố \cite{khang2020mcfcm}. Thời gian chạy được đo trung bình qua \textbf{5 lượt} sau 1 lượt làm nóng và dùng chung cùng một nguồn số liệu cho cả Bảng~\ref{tab:m1-benchmark} lẫn Hình~\ref{fig:m1-benchmark-chart}.
 
 \begin{table}[H]
 \centering

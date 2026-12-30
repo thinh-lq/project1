@@ -21,7 +21,7 @@ Tham số mũ mờ hóa $m > 1$ kiểm soát mức độ phân tách cũng như 
 \end{itemize}
 
 \section{Thuật toán FCM chuẩn}
-Theo Bezdek và cộng sự (1984) \cite{bezdek1984fcm} và tổng hợp tại Mục~2.1 của công bố \cite{khang2020mcfcm}, thuật toán FCM chuẩn tìm cặp $(U, V)$ cực tiểu hóa hàm mục tiêu:
+Theo công thức chuẩn \cite{bezdek1984fcm,khang2020mcfcm}, thuật toán FCM chuẩn tìm cặp $(U, V)$ cực tiểu hóa hàm mục tiêu:
 \begin{equation}
     J(U, V) = \sum_{i=1}^{N} \sum_{k=1}^{C} U(i, k)^{m} \, D(i, k)^{2},
     \label{eq:fcm-obj}
@@ -48,7 +48,7 @@ Hạn chế đáng kể của FCMT2I là thủ tục giảm kiểu phải đư�
 \label{sec:bg-mcfcm}
 
 \subsection{Xác định đa hệ số mờ hóa \texorpdfstring{$m_i$}{m\_i} theo mật độ lân cận}
-Trong công bố năm 2020, \AdvisorTitle\ \AdvisorName\ và cộng sự \cite{khang2020mcfcm} đề xuất thuật toán MC-FCM gán cho mỗi phần tử dữ liệu $X_i$ một hệ số mờ hóa riêng $m_i \in [m_L, m_U]$ ($1 < m_L \le m_U$). Điểm khác biệt quan trọng là các giá trị $m_i$ được xác định \emph{một lần duy nhất} trước vòng lặp phân cụm theo ba bước:
+Thuật toán MC-FCM \cite{khang2020mcfcm} gán cho mỗi phần tử dữ liệu $X_i$ một hệ số mờ hóa riêng $m_i \in [m_L, m_U]$ ($1 < m_L \le m_U$). Điểm khác biệt quan trọng là các giá trị $m_i$ được xác định \emph{một lần duy nhất} trước vòng lặp phân cụm theo ba bước:
 \begin{enumerate}
     \item Xây dựng ma trận khoảng cách Euclid giữa mọi cặp phần tử trong tập dữ liệu: $\delta_{ij} = \|X_i - X_j\|_2$ với $1 \le i, j \le N$.
     \item Với mỗi phần tử $X_i$, chọn $k = \lfloor N/C \rfloor$ giá trị khoảng cách nhỏ nhất $\delta'_{i1} \le \delta'_{i2} \le \dots \le \delta'_{ik}$ trên hàng $i$ và xác định chỉ số mật độ lân cận cục bộ:
@@ -91,7 +91,7 @@ Do vector $\{m_i\}_{i=1}^N$ được giữ bất biến trong suốt quá trình
 
 \section{Tiêu chí đánh giá hiệu năng phân cụm}
 \label{sec:bg-metrics}
-Theo Mục~4 của công bố \cite{khang2020mcfcm} và nghiên cứu so sánh quy mô lớn trên 40 tiêu chí của Vendramin và cộng sự (2010) \cite{vendramin2010validity}, đề tài sử dụng kết hợp năm độ đo chuẩn gồm ba tiêu chí nội tại (không sử dụng nhãn lớp tham chiếu) và hai tiêu chí ngoại tại (đối chiếu với nhãn lớp tham chiếu), được tổng hợp trong Bảng~\ref{tab:metrics-overview}.
+Dựa trên các nghiên cứu nền tảng về phân cụm mờ và khảo sát so sánh quy mô lớn trên 40 tiêu chí đánh giá \cite{khang2020mcfcm,vendramin2010validity}, đề tài sử dụng kết hợp năm độ đo chuẩn gồm ba tiêu chí nội tại (không sử dụng nhãn lớp tham chiếu) và hai tiêu chí ngoại tại (đối chiếu với nhãn lớp tham chiếu), được tổng hợp trong Bảng~\ref{tab:metrics-overview}.
 
 \begin{table}[H]
 \centering
@@ -119,7 +119,7 @@ Tỷ lệ khớp đúng nhãn tham chiếu sau ghép cặp tối ưu Hungarian \
 
 Trong các biểu thức trên: $\bar{d}_j$ là khoảng cách trung bình từ các phần tử trong cụm $j$ tới tâm cụm $j$ và $d_{j,k}$ là khoảng cách giữa hai tâm cụm $j, k$; $a_{k,i}$ là khoảng cách trung bình từ $X_i$ tới các phần tử cùng cụm và $b_{k,i}$ là khoảng cách trung bình nhỏ nhất từ $X_i$ tới các cụm khác; $E_1$ là tổng khoảng cách tới tâm toàn cục, $E_C$ là tổng khoảng cách nội cụm và $D_C$ là khoảng cách lớn nhất giữa hai tâm cụm; $f_{11}$ và $f_{00}$ lần lượt là số cặp phần tử cùng nhóm và khác nhóm đồng thời trên cả hai phân hoạch.
 
-Bên cạnh đó, khảo sát thực nghiệm của Vendramin và cộng sự \cite{vendramin2010validity} nêu ra hai nguyên tắc quan trọng được đề tài trực tiếp vận dụng:
+Bên cạnh đó, khảo sát thực nghiệm \cite{vendramin2010validity} nêu ra hai nguyên tắc quan trọng được đề tài trực tiếp vận dụng:
 \begin{enumerate}
     \item Cần đánh giá đồng thời nhiều độ đo nội tại và ngoại tại thay vì chỉ căn cứ vào một chỉ số đơn lẻ;
     \item Cần hỗ trợ cơ chế \textbf{khởi tạo lặp lại nhiều lần} để giảm độ nhạy với tâm cụm ban đầu và quan tâm đến bước \textbf{chuẩn hóa dữ liệu}, đặc biệt khi sử dụng hằng số ổn định $\varepsilon = 10^{-6}$ trong chỉ số ASWC.

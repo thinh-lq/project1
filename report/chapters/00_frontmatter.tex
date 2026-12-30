@@ -25,7 +25,7 @@
 
         % Logo trường (tự động chèn nếu đặt file vào figures/shared/logo-hust.png)
         \IfFileExists{figures/shared/logo-hust.png}{%
-            \includegraphics[width=2.6cm]{figures/shared/logo-hust.png}\\[0.6cm]
+            \includegraphics[height=2.2cm]{figures/shared/logo-hust.png}\\[0.6cm]
         }{%
             \fcolorbox{gray}{gray!8}{\parbox[c][2.5cm][c]{2.5cm}{\centering\small\color{gray}Logo HUST\\[2pt]\tiny\texttt{figures/shared/}\\\tiny\texttt{logo-hust.png}}}\\[0.6cm]
         }
@@ -88,7 +88,7 @@ Mặc dù nhóm đã nỗ lực nghiên cứu, cài đặt và kiểm thử kỹ
 
 Phân cụm mờ \textit{Fuzzy C-Means} (FCM) là một trong những thuật toán học không giám sát phổ biến nhờ khả năng biểu diễn độ thuộc mềm của mỗi phần tử đối với nhiều cụm khác nhau. Tuy nhiên, thuật toán FCM chuẩn chỉ sử dụng một hệ số mờ hóa $m$ duy nhất cho toàn bộ tập dữ liệu, dẫn đến nhạy cảm với nhiễu, phần tử ngoại lai và các điểm nằm ở vùng ranh giới giữa các cụm.
 
-Trong đề tài Project 1 này, nhóm xây dựng hệ thống \textbf{MC-FCM Studio} nhằm cài đặt, tối ưu hóa và trực quan hóa thuật toán \textbf{MC-FCM} (\textit{Fuzzy C-Means Clustering Algorithm with Multiple Fuzzification Coefficients}) theo công bố của PGS. TS. Trần Đình Khang và cộng sự (2020) \cite{khang2020mcfcm}, kết hợp hệ thống tiêu chí đánh giá hiệu năng phân cụm theo tổng quan của Vendramin và cộng sự (2010) \cite{vendramin2010validity}. Hệ thống được kiến trúc thành \textbf{3 module độc lập} giao tiếp thông qua hợp đồng dữ liệu chung (\texttt{modules/contracts.py}):
+Trong đề tài Project 1 này, nhóm xây dựng hệ thống \textbf{MC-FCM Studio} nhằm cài đặt, tối ưu hóa và trực quan hóa thuật toán \textbf{MC-FCM} (\textit{Fuzzy C-Means Clustering Algorithm with Multiple Fuzzification Coefficients}) \cite{khang2020mcfcm}, kết hợp hệ thống tiêu chí đánh giá hiệu năng phân cụm chuẩn quốc tế \cite{vendramin2010validity}. Hệ thống được kiến trúc thành \textbf{3 module độc lập} giao tiếp thông qua hợp đồng dữ liệu chung (\texttt{modules/contracts.py}):
 
 \begin{itemize}
     \item \textbf{Module 1 (Lõi thuật toán \& Tiền xử lý):} Cài đặt và tối ưu hóa bước tính mật độ lân cận $\delta_i^*$, đa hệ số mờ hóa $m_i$, các thuật toán FCM, MC-FCM, FCMT2I (giảm kiểu Karnik--Mendel), cơ chế đa khởi tạo (\texttt{multi-start}), chuẩn hóa dữ liệu và chiếu PCA 2D.
